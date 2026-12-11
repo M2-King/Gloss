@@ -1,0 +1,22 @@
+# Python pipeline
+.venv/
+__pycache__/
+*.pyc
+raw/
+build/
+
+# The full dictionary lives in the data-v1 GitHub Release, never in git.
+gloss.sqlite
+!data/gloss-sample.sqlite
+
+# Xcode / Swift
+DerivedData/
+*.xcuserstate
+xcuserdata/
+.build/
+*.ipa
+Payload/
+
+# OS
+.DS_Store
+Thumbs.db
