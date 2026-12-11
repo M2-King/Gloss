@@ -7,6 +7,8 @@ struct HeroCardBackground: View {
     var cornerRadius: CGFloat = Theme.Radius.hero
     /// Ring set size; the iPad card uses bigger, fainter rings.
     var ringScale: CGFloat = 1
+    /// Corner the rings are placed from, and their offset from it (before scaling).
+    var ringAlignment: Alignment = .topTrailing
     var ringOffset = CGSize(width: 70, height: -70)
 
     @Environment(\.colorScheme) private var colorScheme
@@ -28,17 +30,15 @@ struct HeroCardBackground: View {
         let isNocturne = colorScheme == .dark
         // Glow and rings are overlays so they never change the card's size.
         shape.fill(isNocturne ? Theme.card : Theme.accent)
-            .overlay(alignment: .topTrailing) {
-                if isNocturne {
-                    Circle()
-                        .fill(RadialGradient(colors: [Theme.glow, Theme.glow.opacity(0)], center: .center,
-                                             startRadius: 0, endRadius: 160 * ringScale))
-                        .frame(width: 320 * ringScale, height: 320 * ringScale)
-                        .offset(x: 100 * ringScale, y: -120 * ringScale)
-                }
-            }
-            .overlay(alignment: .topTrailing) {
+            .overlay(alignment: ringAlignment) {
                 ZStack {
+                    if isNocturne {
+                        // The glow is centred on the rings.
+                        Circle()
+                            .fill(RadialGradient(colors: [Theme.glow, Theme.glow.opacity(0)], center: .center,
+                                                 startRadius: 0, endRadius: 160 * ringScale))
+                            .frame(width: 320 * ringScale, height: 320 * ringScale)
+                    }
                     ForEach(Self.rings, id: \.radius) { ring in
                         Circle()
                             .stroke(isNocturne ? Theme.violet.opacity(ring.nocturne) : Color.white.opacity(ring.light),

@@ -1,14 +1,21 @@
 import SwiftData
 import SwiftUI
 
-/// The search tab. The field sits at the bottom (iOS 26). Results update on every
-/// keystroke and every row already shows its meaning.
+/// The search tab. On iPhone the field sits at the bottom (iOS 26, `.searchable`
+/// on the TabView); on iPad it sits at the top of the screen. Results update on
+/// every keystroke and every row already shows its meaning.
 struct SearchView: View {
     @Environment(\.dictionary) private var dictionary
     @Environment(\.modelContext) private var context
+    @Environment(\.horizontalSizeClass) private var sizeClass
     @Query(sort: \RecentSearch.date, order: .reverse) private var recentSearches: [RecentSearch]
-    /// The text of the tab bar's search field (`.searchable` lives on the TabView).
+    /// The search text (shared with the tab bar's field on iPhone).
     @Binding var query: String
+    /// iPad: show our own search field at the top of the screen.
+    var showsField = false
+    /// Increases when ⌘F or the search circle asks for the cursor.
+    var focusRequest = 0
+    @FocusState private var fieldFocused: Bool
     @State private var hits: [SearchHit] = []
     @State private var topExample: String?
     @State private var suggestions: [EntrySummary] = []
@@ -22,6 +29,10 @@ struct SearchView: View {
                 VStack(alignment: .leading, spacing: 0) {
                     ScreenTitle("Search")
                         .padding(.top, 8)
+                    if showsField {
+                        GlossSearchField(text: $query, focused: $fieldFocused, onSubmit: openTopHit)
+                            .padding(.top, 14)
+                    }
                     if trimmed.isEmpty {
                         emptyState
                     } else if let top = hits.first {
@@ -30,20 +41,23 @@ struct SearchView: View {
                         noMatches
                     }
                 }
-                .padding(.horizontal, Theme.margin)
+                .padding(.horizontal, isPad ? Theme.padMargin : Theme.margin)
                 .padding(.bottom, 32)
-                .readableWidth()
+                .frame(maxWidth: isPad ? .infinity : 720)
+                .frame(maxWidth: .infinity)
             }
             .scrollDismissesKeyboard(.interactively)
             .background(GlossBackground())
             .toolbar(.hidden, for: .navigationBar)
             .glossDestinations()
         }
-        .onSubmit(of: .search) {
-            if let top = hits.first { open(top.entry.word) }
-        }
+        // Return opens the top hit.
+        .onSubmit(of: .search) { openTopHit() }
         .onChange(of: query, initial: true) { _, _ in runSearch() }
+        .onChange(of: focusRequest) { _, _ in fieldFocused = true }
     }
+
+    private var isPad: Bool { sizeClass == .regular }
 
     // MARK: States
 
@@ -68,21 +82,44 @@ struct SearchView: View {
 
     @ViewBuilder
     private func results(top: SearchHit) -> some View {
-        ListCaption(text: "Top hit")
-            .padding(.top, 20)
-        TopHitCard(hit: top, query: trimmed, example: topExample) { open(top.entry.word) }
-            .padding(.top, 8)
         let more = Array(hits.dropFirst())
-        if !more.isEmpty {
-            ListCaption(text: "More words")
-                .padding(.top, 24)
-            GroupedCard(items: more) { hit in
-                Button { open(hit.entry.word) } label: {
-                    SearchRow(hit: hit, query: trimmed)
+        if isPad {
+            // iPad: the top hit on the left, more words on the right.
+            HStack(alignment: .top, spacing: 24) {
+                VStack(alignment: .leading, spacing: 8) {
+                    ListCaption(text: "Top hit")
+                    TopHitCard(hit: top, query: trimmed, example: topExample) { open(top.entry.word) }
                 }
-                .buttonStyle(.plain)
+                .frame(maxWidth: .infinity, alignment: .topLeading)
+                VStack(alignment: .leading, spacing: 8) {
+                    if !more.isEmpty {
+                        ListCaption(text: "More words")
+                        moreWords(more)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .topLeading)
             }
-            .padding(.top, 8)
+            .padding(.top, 20)
+        } else {
+            ListCaption(text: "Top hit")
+                .padding(.top, 20)
+            TopHitCard(hit: top, query: trimmed, example: topExample) { open(top.entry.word) }
+                .padding(.top, 8)
+            if !more.isEmpty {
+                ListCaption(text: "More words")
+                    .padding(.top, 24)
+                moreWords(more)
+                    .padding(.top, 8)
+            }
+        }
+    }
+
+    private func moreWords(_ more: [SearchHit]) -> some View {
+        GroupedCard(items: more) { hit in
+            Button { open(hit.entry.word) } label: {
+                SearchRow(hit: hit, query: trimmed)
+            }
+            .buttonStyle(.plain)
         }
     }
 
@@ -124,6 +161,7 @@ struct SearchView: View {
         }
         hits = dictionary.search(q)
         topExample = hits.first.flatMap { dictionary.firstExample(id: $0.entry.id) }
+        if !hits.isEmpty { ReadyMarker.signal(.search) }
         if hits.isEmpty {
             let store = dictionary
             Task {
@@ -133,6 +171,10 @@ struct SearchView: View {
         } else {
             suggestions = []
         }
+    }
+
+    private func openTopHit() {
+        if let top = hits.first { open(top.entry.word) }
     }
 
     private func open(_ word: String) {
@@ -270,5 +312,46 @@ struct PrefixText: View {
         let start = text.characters.index(text.startIndex, offsetBy: p.count)
         text[start..<text.endIndex].foregroundColor = Theme.secondaryLabel
         return text
+    }
+}
+
+/// iPad search field, at the top of the Search screen.
+struct GlossSearchField: View {
+    @Binding var text: String
+    var focused: FocusState<Bool>.Binding
+    var onSubmit: () -> Void
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "magnifyingglass")
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundStyle(Theme.secondaryLabel)
+                .accessibilityHidden(true)
+            TextField("Any English word", text: $text)
+                .glossFont(.body)
+                .foregroundStyle(Theme.label)
+                .focused(focused)
+                .submitLabel(.search)
+                .onSubmit(onSubmit)
+                .autocorrectionDisabled()
+                .textInputAutocapitalization(.never)
+            if !text.isEmpty {
+                Button {
+                    text = ""
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.system(size: 17))
+                        .foregroundStyle(Theme.secondaryLabel)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Clear")
+            }
+        }
+        .padding(.horizontal, 16)
+        .frame(minHeight: 52)
+        .background(Capsule().fill(Theme.card))
+        .overlay(Capsule().strokeBorder(Theme.cardBorder, lineWidth: 1))
+        .contentShape(Capsule())
+        .onTapGesture { focused.wrappedValue = true }
     }
 }

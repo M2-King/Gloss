@@ -78,7 +78,7 @@ jobs:
   screenshots:
     name: Simulator screenshots
     runs-on: macos-latest
-    timeout-minutes: 50
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v7
 
@@ -96,16 +96,19 @@ jobs:
       - name: Generate the Xcode project
         run: scripts/ci/xcodegen.sh
 
-      - name: Build for the simulator (Debug, sample data)
+      - name: Build for the simulator (Debug, sample data, plus the UI test)
         run: |
           set -o pipefail
           xcodebuild -project Gloss.xcodeproj -scheme "$SCHEME" -configuration Debug \
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath build/DerivedData \
-            CODE_SIGNING_ALLOWED=NO -quiet build
+            CODE_SIGNING_ALLOWED=NO -quiet build-for-testing
 
-      - name: Capture screenshots
-        run: scripts/ci/screenshots.sh build/DerivedData/Build/Products/Debug-iphonesimulator/Gloss.app screenshots
+      - name: Capture screenshots (and run the tab bar drag test)
+        run: |
+          XCTESTRUN=$(ls build/DerivedData/Build/Products/*.xctestrun 2>/dev/null | head -1)
+          echo "xctestrun: ${XCTESTRUN:-none}"
+          scripts/ci/screenshots.sh build/DerivedData/Build/Products/Debug-iphonesimulator/Gloss.app screenshots "$XCTESTRUN"
 
       - uses: actions/upload-artifact@v7
         if: always()

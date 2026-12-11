@@ -60,6 +60,7 @@ MIN_PHRASE_ZIPF = 3.0     # multi-word headwords from en.wiktionary need more
 MAX_SENSES = 8
 MAX_SENSES_PER_POS = 4
 MAX_RELATIONS = 6
+MAX_WORDNET_SYNONYMS = 4  # fallback synonyms taken from a WordNet synset
 MAX_COLLOCATIONS = 6
 BAND_COMMON = 4.0         # Common >= 4.0, Less common 2.5-4.0, Rare < 2.5
 BAND_LESS = 2.5
@@ -362,10 +363,10 @@ class Word:
     ipa_us: str | None = None
     hyph: list[str] | None = None
     forms: set[str] = field(default_factory=set)
-    # (priority, word, rank_by_frequency): lower priority numbers are shown first.
-    # 0 Simple English, 1 senses we show, 2 senses we don't show, 3 whole-entry
-    # lists, 4 Thesaurus pages. Lists that are just alphabetical get ranked by
-    # frequency; editor-ordered lists keep their order.
+    # (priority, word, rank_by_frequency, pos): lower priority numbers are shown
+    # first. 0 Simple English, 1 senses we show, 2 senses we don't show,
+    # 3 whole-entry lists, 4 Thesaurus pages, 5 WordNet itself. Lists that are
+    # just alphabetical get ranked by frequency; editor-ordered lists keep their order.
     syn: list[tuple[int, str, bool, str]] = field(default_factory=list)
     ant: list[tuple[int, str, bool, str]] = field(default_factory=list)
     rel: list[str] = field(default_factory=list)
@@ -445,6 +446,8 @@ def load_simple(path: str) -> None:
             continue
         w = get_word(word)
         w.senses_simple.setdefault(pos, []).extend(senses)
+        w.syn += entry_list(d.get("synonyms"), pos)
+        w.ant += entry_list(d.get("antonyms"), pos)
         uk, us = pick_ipa(d.get("sounds", []))
         if w.ipa_uk is None and uk:
             w.ipa_uk = uk
@@ -471,6 +474,14 @@ def sense_list(items: list[dict] | None, prio: int, pos: str) -> list[tuple[int,
               if x.get("word") and not (set(x.get("tags") or []) | set(x.get("raw_tags") or [])) & OLD_TAGS]
     alphabetical = len(words_) >= 4 and words_ == sorted(words_, key=str.lower)
     return [(prio, wd, alphabetical, pos) for wd in words_]
+
+
+def entry_list(items: list[dict] | None, pos: str) -> list[tuple[int, str, bool, str]]:
+    """Synonyms or antonyms listed for a whole entry or on a Thesaurus page. They
+    mix meanings, so build() keeps one only when WordNet confirms the pair."""
+    return [(4 if (x.get("source") or "").startswith("Thesaurus:") else 3, x["word"], True, pos)
+            for x in items or []
+            if x.get("word") and not (set(x.get("tags") or []) | set(x.get("raw_tags") or [])) & OLD_TAGS]
 
 
 def en_examples(s: dict, word: str) -> tuple[list[str], list[str]]:
@@ -555,9 +566,8 @@ def load_en(path: str, simple_words: set[str]) -> None:
             w = words[word]
         if w is None:
             continue
-        # Only lists attached to a sense: whole-entry and Thesaurus lists mix meanings.
-        w.syn += syn
-        w.ant += ant
+        w.syn += syn + entry_list(d.get("synonyms"), pos)
+        w.ant += ant + entry_list(d.get("antonyms"), pos)
         w.colloc += [(0, c, False) for c in colloc]
         w.trans = max(w.trans, len(d.get("translations") or [])
                       + sum(len(s.get("translations") or []) for s in d.get("senses") or []))
@@ -784,6 +794,12 @@ def build(args) -> None:
     db.executescript(SCHEMA)
 
     entry_rows, sense_rows, rel_rows, ety_rows, form_rows = [], [], [], [], set()
+    # Headwords WordNet suggestions must not point to: every sense rare, dated,
+    # regional or poetic, or any sense offensive.
+    weak_ids = {ids[w.word] for w, senses, _ in chosen
+                if not w.senses_simple and all(s.weak for s in senses)}
+    weak_ids |= {ids[w.word] for w, senses, _ in chosen
+                 if any(s.register in ("offensive", "slang") for s in senses)}
     wotd_candidates: list[int] = []
     syl_ok = cmu_used = 0
     cmu = load_cmudict(args.cmudict) if args.cmudict else {}
@@ -812,9 +828,13 @@ def build(args) -> None:
                                s.examples[1] if len(s.examples) > 1 else None,
                                s.domain, s.register))
 
-        def add_rel(kind: int, items: list, limit: int, need_target: bool) -> None:
-            """Keep the source order for curated lists; rank long lists by frequency."""
-            seen = {w.word.lower()}
+        added: dict[int, list[str]] = defaultdict(list)
+
+        def add_rel(kind: int, items: list, limit: int, need_target: bool) -> list[int]:
+            """Keep the source order for curated lists; rank long lists by frequency.
+            Returns the priorities of the rows added."""
+            seen = {w.word.lower()} | {x.lower() for x in added[kind]}
+            start = len(added[kind])
             resolved = []
             for order, item in enumerate(items):
                 if isinstance(item, tuple):
@@ -826,27 +846,60 @@ def build(args) -> None:
                 key = it.lower()
                 if not it or key in seen or CJK.search(it) or not HEADWORD_OK.match(it):
                     continue
-                if kind in (0, 1) and prio > 0 and " " in it:
-                    continue  # multi-word synonyms only when Simple English lists them
-                if kind in (0, 1) and in_wordnet:
-                    # Open English WordNet must agree, for the same part of speech.
+                if kind in (0, 1) and prio not in (0, 5) and " " in it:
+                    continue  # multi-word synonyms only from Simple English or WordNet
+                if kind in (0, 1) and prio in (3, 4):
+                    # Whole-entry lists: WordNet must confirm the pair, same part of speech.
+                    check = wn.is_synonym if kind == 0 else wn.is_antonym
+                    if wn is None or not check(w.word, it, sense_pos, strict=True):
+                        continue
+                elif kind in (0, 1) and prio < 3 and in_wordnet:
+                    # Sense lists: Open English WordNet must agree, for the same part of speech.
                     check = wn.is_synonym if kind == 0 else wn.is_antonym
                     if not check(w.word, it, sense_pos):
                         continue
-                tid = resolve(it)
+                if prio == 5:
+                    # From WordNet: an exact headword that isn't only rare, dated or offensive.
+                    tid = ids.get(it)
+                    if tid is None or tid in weak_ids:
+                        continue
+                else:
+                    tid = resolve(it)
                 if need_target and tid is None:
                     continue
                 seen.add(key)
                 sort_key = (prio, -zipf(it), order) if by_freq else (prio, 0, order)
                 resolved.append((sort_key, it, tid))
             resolved.sort(key=lambda r: r[0])
-            for o, (_k, it, tid) in enumerate(resolved[:limit]):
+            kept = resolved[:max(0, limit - start)]
+            for o, (_k, it, tid) in enumerate(kept, start):
                 rel_rows.append((eid, kind, o, it, tid))
+                added[kind].append(it)
+            return [k[0] for k, _it, _tid in kept]
 
-        # Fall back to the plain Wiktionary lists only for words WordNet doesn't know.
+        # Fall back to the plain Wiktionary sense lists only for words WordNet doesn't know.
         in_wordnet = wn is not None and wn.has(w.word)
-        add_rel(0, w.syn, MAX_RELATIONS, True)
-        add_rel(1, w.ant, MAX_RELATIONS, True)
+        syn_from = add_rel(0, w.syn, MAX_RELATIONS, True)
+        if not syn_from and wn is not None:
+            # Still none: other lemmas of the WordNet synset that best matches sense 1.
+            lemmas = wn.synset_lemmas(w.word, first.pos, first.definition)
+            syn_from = add_rel(0, [(5, x, True, first.pos) for x in lemmas], MAX_WORDNET_SYNONYMS, True)
+        wn_ants: list[tuple[int, str, bool, str]] = []
+        if wn is not None:
+            # WordNet's own opposites, direct and indirect, for each part of speech shown.
+            done_pos: set[str] = set()
+            for s in senses:
+                if s.pos not in done_pos:
+                    done_pos.add(s.pos)
+                    wn_ants += [(5, x, True, s.pos) for x in wn.antonyms(w.word, s.pos, s.definition)]
+        ant_from = add_rel(1, w.ant + wn_ants, MAX_RELATIONS, True)
+        for name, got in (("syn", syn_from), ("ant", ant_from)):
+            if got:
+                stats[f"{name}_words"] += 1
+                if any(p in (3, 4) for p in got):
+                    stats[f"{name}_words_entry_list"] += 1
+                if all(p == 5 for p in got):
+                    stats[f"{name}_words_wordnet_only"] += 1
         add_rel(2, w.rel, MAX_RELATIONS, True)
         add_rel(3, w.colloc, MAX_COLLOCATIONS, False)
         if w.etym:
@@ -921,6 +974,12 @@ def build(args) -> None:
     print(f"Senses:             {len(sense_rows):,}")
     print(f"Inflected forms:    {len(form_rows):,}")
     print(f"Relations:          {len(rel_rows):,}")
+    print(f"With synonyms:      {stats['syn_words']:,} headwords "
+          f"({stats['syn_words_entry_list']:,} use whole-entry lists, "
+          f"{stats['syn_words_wordnet_only']:,} only WordNet's synset)")
+    print(f"With opposites:     {stats['ant_words']:,} headwords "
+          f"({stats['ant_words_entry_list']:,} use whole-entry lists, "
+          f"{stats['ant_words_wordnet_only']:,} only WordNet antonyms)")
     print(f"Etymologies:        {len(ety_rows):,}")
     with_ipa = sum(1 for r in entry_rows if r[6] or r[7])
     print(f"With IPA:           {with_ipa:,} ({with_ipa / max(1, len(entry_rows)):.0%})")

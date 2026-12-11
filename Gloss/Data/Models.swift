@@ -70,6 +70,12 @@ nonisolated struct Entry: Identifiable, Hashable, Sendable {
     var id: Int64 { summary.id }
     var word: String { summary.word }
     var firstExample: String? { senses.lazy.compactMap(\.examples.first).first }
+
+    /// "Similar, but different" only when there are notes on how the words
+    /// differ; otherwise each row just shows the synonym's own meaning.
+    var similarTitle: String {
+        synonyms.contains { $0.note != nil } ? "Similar, but different" : "Similar words"
+    }
 }
 
 nonisolated struct SearchHit: Identifiable, Hashable, Sendable {

@@ -45,9 +45,15 @@ struct CollocationChip: View {
             .foregroundStyle(Theme.secondaryLabel)
             .padding(.horizontal, 14)
             .padding(.vertical, 9)
-            .background(Capsule().fill(onCard ? Theme.background : Theme.card))
+            .background(Capsule().fill(fill))
             .overlay(Capsule().strokeBorder(colorScheme == .dark ? Color.white.opacity(0.08) : .clear, lineWidth: 1))
             .accessibilityLabel(phrase)
+    }
+
+    /// On a grey card (iPad) the chip is white, or a faint light fill in dark mode.
+    private var fill: Color {
+        guard onCard else { return Theme.card }
+        return colorScheme == .dark ? Color.white.opacity(0.06) : Color.white
     }
 
     private var attributed: AttributedString {

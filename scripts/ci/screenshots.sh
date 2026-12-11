@@ -2,13 +2,31 @@
 # Boot an iPhone 17 Pro, then a 13-inch iPad Pro simulator (one at a time; booting
 # both at once is very slow on CI runners), launch the app once per screen with
 # DEBUG launch arguments, and save a PNG of each.
-#   scripts/ci/screenshots.sh <path to Gloss.app> <output dir>
+#
+#   scripts/ci/screenshots.sh <Gloss.app> <output dir> [<.xctestrun file>]
+#
+# Each capture waits for the app's ready marker (tmp/gloss-ready in its data
+# container, written once the screen shows its data). The output folder is
+# emptied first, so nothing from an older run is ever reused.
+#
+# With an .xctestrun file, the UI test GlossUITests/TabBarDragTests also runs on
+# each device: it long-presses Today, slides halfway to Saved and holds, and the
+# script captures the lens during the hold. Then it checks that dragging all
+# the way to Saved switches tabs.
 set -uo pipefail
 APP="$1"
 OUT="$2"
+XCTESTRUN="${3:-}"
 BUNDLE_ID="${BUNDLE_ID:-io.github.m2king.Gloss}"
+RUNNER_ID="${RUNNER_ID:-io.github.m2king.GlossUITests.xctrunner}"
+RESULTS="${RESULTS:-build/ui-results}"
 SCREENS=(today search word saved review)
-mkdir -p "$OUT"
+
+rm -rf "$OUT" "$RESULTS"
+mkdir -p "$OUT/logs" "$RESULTS"
+NOT_READY=()
+DRAG_RESULTS=()
+WAITED=0
 
 log() { echo "[$(date -u +%H:%M:%S)] $*"; }
 
@@ -49,13 +67,95 @@ for d in data.get(runtime, []):
   echo "$udid"
 }
 
+# Launch with the given arguments and wait (up to $2 seconds) for the ready marker.
+# Prints how long it took; returns 1 if the marker never came.
+launch_and_wait() {  # $1 udid, $2 timeout, rest = launch arguments
+  local udid="$1" limit="$2"
+  shift 2
+  local data marker ticks=0
+  data=$(xcrun simctl get_app_container "$udid" "$BUNDLE_ID" data 2>/dev/null || true)
+  if [ -z "$data" ]; then
+    echo "::warning::no data container for $BUNDLE_ID"
+    with_timeout 60 xcrun simctl launch --terminate-running-process "$udid" "$BUNDLE_ID" "$@" >/dev/null
+    sleep 8
+    return 1
+  fi
+  marker="$data/tmp/gloss-ready"
+  rm -f "$marker"
+  with_timeout 60 xcrun simctl launch --terminate-running-process "$udid" "$BUNDLE_ID" "$@" >/dev/null
+  while [ ! -f "$marker" ] && [ "$ticks" -lt $((limit * 5)) ]; do
+    sleep 0.2
+    ticks=$((ticks + 1))
+  done
+  WAITED=$((ticks / 5))
+  [ -f "$marker" ]
+}
+
 shoot() {  # $1 udid, $2 file name, rest = launch arguments
   local udid="$1" name="$2"
   shift 2
-  with_timeout 60 xcrun simctl launch --terminate-running-process "$udid" "$BUNDLE_ID" "$@" >/dev/null
-  sleep 7
+  if launch_and_wait "$udid" 60 "$@"; then
+    sleep 1
+    log "  $name (ready after ${WAITED}s)"
+  else
+    NOT_READY+=("$name")
+    echo "::warning::$name: the app never signalled it was ready"
+  fi
   with_timeout 60 xcrun simctl io "$udid" screenshot --type=png "$OUT/$name.png" >/dev/null 2>&1
-  log "  $name"
+}
+
+# The live drag test (see the header). $3 = capture name prefix.
+drag_test() {  # $1 = device prefix, $2 = udid, $3 = capture name
+  local prefix="$1" udid="$2" name="$3"
+  if [ -z "$XCTESTRUN" ]; then
+    log "$prefix: no .xctestrun, skipping the drag test"
+    return
+  fi
+  for appearance in light dark; do
+    local shared="/tmp/gloss-ui/$prefix-$appearance"
+    rm -rf "$shared"
+    mkdir -p "$shared"
+    log "$prefix: drag test, $appearance"
+    TEST_RUNNER_GLOSS_APPEARANCE="$appearance" TEST_RUNNER_GLOSS_MARKER_DIR="$shared" \
+      xcodebuild test-without-building -xctestrun "$XCTESTRUN" -destination "id=$udid" \
+        -only-testing:GlossUITests/TabBarDragTests/testLensFollowsTheFinger \
+        -parallel-testing-enabled NO \
+        -resultBundlePath "$RESULTS/drag-$prefix-$appearance.xcresult" \
+        > "$OUT/logs/drag-$prefix-$appearance.log" 2>&1 &
+    local pid=$! ticks=0 found=""
+    while [ -z "$found" ] && [ "$ticks" -lt 1500 ] && kill -0 "$pid" 2>/dev/null; do
+      if [ -f "$shared/drag-$appearance.started" ]; then
+        found="$shared"
+      else
+        local runner
+        runner=$(xcrun simctl get_app_container "$udid" "$RUNNER_ID" data 2>/dev/null || true)
+        if [ -n "$runner" ] && [ -f "$runner/tmp/drag-$appearance.started" ]; then
+          found="$runner/tmp"
+        fi
+      fi
+      [ -z "$found" ] && sleep 0.2
+      ticks=$((ticks + 1))
+    done
+    if [ -n "$found" ]; then
+      # Press 0.6 s + slide 0.6 s, then an 8 s hold: capture inside the hold.
+      sleep 3.5
+      with_timeout 60 xcrun simctl io "$udid" screenshot --type=png "$OUT/$name-$appearance.png" >/dev/null 2>&1
+      log "  $name-$appearance (lens held halfway)"
+    else
+      echo "::warning::$prefix ($appearance): the drag test never reached the gesture"
+    fi
+    wait "$pid"
+    local rc=$?
+    if [ "$rc" -eq 0 ]; then
+      DRAG_RESULTS+=("$prefix $appearance: passed")
+      log "  drag test passed"
+    else
+      DRAG_RESULTS+=("$prefix $appearance: FAILED (exit $rc)")
+      echo "::warning::$prefix drag test ($appearance) failed with exit $rc"
+      grep -E "error:|failed|XCTAssert|Test Case" "$OUT/logs/drag-$prefix-$appearance.log" | tail -20
+    fi
+    rm -f "$found/drag-$appearance.started" 2>/dev/null
+  done
 }
 
 capture() {  # $1 = file prefix, $2 = udid
@@ -68,14 +168,24 @@ capture() {  # $1 = file prefix, $2 = udid
   with_timeout 60 xcrun simctl status_bar "$udid" override --time "9:41" --batteryState charged \
     --batteryLevel 100 --wifiBars 3 || true
   log "$prefix: warm-up launch"
-  with_timeout 120 xcrun simctl launch "$udid" "$BUNDLE_ID" -screen today -appearance light >/dev/null
-  sleep 8
+  launch_and_wait "$udid" 180 -screen today -appearance light || echo "::warning::warm-up launch never got ready"
   for screen in "${SCREENS[@]}"; do
     for appearance in light dark; do
       shoot "$udid" "$prefix-$screen-$appearance" -screen "$screen" -appearance "$appearance"
     done
     shoot "$udid" "$prefix-$screen-largetext" -screen "$screen" -appearance light -largeText
   done
+  if [ "$prefix" = "ipad" ]; then
+    # Gloss's own iPad tab bar: -dragDemo freezes the lens halfway between Today and Saved.
+    for appearance in light dark; do
+      shoot "$udid" "ipad-dragdemo-$appearance" -screen today -appearance "$appearance" -dragDemo
+    done
+    drag_test ipad "$udid" ipad-draglive
+  else
+    # iPhone uses the system tab bar, whose lens can't be frozen from code, so
+    # its "drag demo" capture comes from the live drag test.
+    drag_test iphone "$udid" iphone-dragdemo
+  fi
   xcrun simctl shutdown "$udid" || true
 }
 
@@ -86,7 +196,12 @@ log "iPhone: $IPHONE  iPad: $IPAD"
 capture iphone "$IPHONE"
 capture ipad "$IPAD"
 
-ls -la "$OUT"
+{
+  echo "Captures: $(ls "$OUT"/*.png 2>/dev/null | wc -l | tr -d ' ')"
+  echo "Not ready (captured without the marker): ${NOT_READY[*]:-none}"
+  echo "Drag test:"
+  for line in "${DRAG_RESULTS[@]:-}"; do echo "  $line"; done
+} | tee "$OUT/summary.txt"
+
 count=$(ls "$OUT"/*.png 2>/dev/null | wc -l)
-log "$count screenshots"
 [ "$count" -gt 0 ]

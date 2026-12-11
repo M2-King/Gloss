@@ -43,6 +43,8 @@ enum Theme {
 
     /// Side margin on iPhone.
     static let margin: CGFloat = 20
+    /// Side margin on iPad.
+    static let padMargin: CGFloat = 40
 }
 
 extension UIColor {

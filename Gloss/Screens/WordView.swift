@@ -2,13 +2,15 @@ import SwiftData
 import SwiftUI
 
 /// The word page: headword, stress dots, UK/US pills, chips, meanings with
-/// tap-to-look-up, "Similar, but different", "Often used with", "Opposite",
-/// and the floating Save button.
+/// tap-to-look-up, "Similar words", "Often used with", "Opposite", and the
+/// floating Save button. iPad (regular width) uses PadWordPage instead.
 struct WordView: View {
     let word: String
 
     @Environment(\.dictionary) private var dictionary
     @Environment(\.modelContext) private var context
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.dismiss) private var dismiss
     @Query private var savedMatches: [SavedWord]
     @State private var entry: Entry?
     @State private var links: [String: TokenLink] = [:]
@@ -23,6 +25,40 @@ struct WordView: View {
     private var isSaved: Bool { !savedMatches.isEmpty }
 
     var body: some View {
+        Group {
+            if sizeClass == .regular {
+                padBody
+            } else {
+                phoneBody
+            }
+        }
+        .navigationDestination(item: $next) { WordView(word: $0) }
+        .task(id: word) { load() }
+    }
+
+    private var padBody: some View {
+        ScrollView {
+            if let entry {
+                PadWordPage(entry: entry, links: links, isSaved: isSaved, shareText: shareText(entry),
+                            onBack: { dismiss() }, onSave: { toggleSaved(entry) }, onOpen: { next = $0 })
+                    .padding(.horizontal, Theme.padMargin)
+                    .padding(.top, 16)
+                    .padding(.bottom, 32)
+            } else if loaded {
+                notFound
+            }
+        }
+        .background(GlossBackground(glowTop: -520))
+        .toolbar(.hidden, for: .navigationBar)
+    }
+
+    private var notFound: some View {
+        ContentUnavailableView("Not in the dictionary", systemImage: "book",
+                               description: Text("“\(word)” isn't in Gloss yet."))
+            .padding(.top, 80)
+    }
+
+    private var phoneBody: some View {
         ScrollView {
             if let entry {
                 content(entry)
@@ -30,15 +66,14 @@ struct WordView: View {
                     .padding(.bottom, 24)
                     .readableWidth()
             } else if loaded {
-                ContentUnavailableView("Not in the dictionary", systemImage: "book",
-                                       description: Text("“\(word)” isn't in Gloss yet."))
-                    .padding(.top, 80)
+                notFound
             }
         }
         .background(GlossBackground(glowTop: -250))
         .safeAreaInset(edge: .bottom) {
             if let entry {
                 GlassSaveButton(isSaved: isSaved) { toggleSaved(entry) }
+                    .keyboardShortcut("s", modifiers: .command)
                     .padding(.horizontal, Theme.margin)
                     .padding(.bottom, 8)
                     .readableWidth(560)
@@ -65,8 +100,6 @@ struct WordView: View {
                 }
             }
         }
-        .navigationDestination(item: $next) { WordView(word: $0) }
-        .task(id: word) { load() }
     }
 
     @ViewBuilder
@@ -109,7 +142,7 @@ struct WordView: View {
             }
 
             if !entry.synonyms.isEmpty {
-                SectionHeader("Similar, but different")
+                SectionHeader(entry.similarTitle)
                     .padding(.top, 30)
                 GroupedCard(items: entry.synonyms) { item in
                     Button { next = item.word } label: {
@@ -187,6 +220,7 @@ struct WordView: View {
         links = dictionary.links(for: WordChunk.keys(in: texts))
         entry = full
         loaded = true
+        ReadyMarker.signal(.word)
         if !LaunchOptions.current.usesSampleData {
             UserStore.recordView(of: full.word, in: context)
         }
@@ -210,7 +244,7 @@ struct WordView: View {
         try? context.save()
     }
 
-    private func shareText(_ entry: Entry) -> String {
+    func shareText(_ entry: Entry) -> String {
         var text = "\(entry.word) (\(entry.summary.pos))"
         if let ipa = entry.summary.ipa { text += " \(ipa)" }
         text += "\n\(entry.summary.shortDef)"

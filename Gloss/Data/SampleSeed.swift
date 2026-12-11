@@ -4,21 +4,26 @@ import SwiftData
 /// Sample Word Book, history and searches for previews and CI screenshots.
 enum SampleSeed {
     static func fill(_ context: ModelContext, now: Date = .now) {
-        // word, Leitner box, due for review now?
-        let saved: [(String, Int, Bool)] = [
-            ("ephemeral", 2, true),
-            ("serendipity", 1, true),
-            ("meticulous", 3, true),
-            ("ubiquitous", 4, false),
-            ("resilient", 5, false),
-            ("pragmatic", 4, false),
+        // word, Leitner box, minutes overdue (nil = not due yet). Review takes
+        // the most overdue first, so it opens on "meticulous" as in the design.
+        let saved: [(String, Int, Double?)] = [
+            ("ephemeral", 2, 2),
+            ("serendipity", 1, 1),
+            ("meticulous", 3, 3),
+            ("ubiquitous", 4, nil),
+            ("resilient", 5, nil),
+            ("pragmatic", 4, nil),
         ]
         // The word-page screenshot shows "Save to Word Book", as in the design.
         let skip: Set<String> = LaunchOptions.current.screen == .word ? [LaunchOptions.sampleWord] : []
-        for (i, (word, box, due)) in saved.enumerated() where !skip.contains(word) {
+        for (i, (word, box, overdue)) in saved.enumerated() where !skip.contains(word) {
             let item = SavedWord(word: word, now: now.addingTimeInterval(Double(-i) * 3600))
             item.box = box
-            item.due = due ? now.addingTimeInterval(-60) : Leitner.dueDate(box: box, from: now)
+            if let overdue {
+                item.due = now.addingTimeInterval(-overdue * 60)
+            } else {
+                item.due = Leitner.dueDate(box: box, from: now)
+            }
             context.insert(item)
         }
         for (i, word) in ["serendipity", "meticulous", "ubiquitous", "resilient"].enumerated() {

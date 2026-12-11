@@ -14,6 +14,9 @@ enum GlossType {
     case sectionHeader   // 22 bold
     case definition      // 18 semibold
     case definitionLarge // 20 semibold (Word of the Day)
+    case heroDefinition  // 26 semibold (iPad word card)
+    case heroExample     // 17 regular (iPad word card)
+    case rowTitleLarge   // 19 semibold (iPad cards)
     case example         // 16 regular
     case rowTitle        // 17 semibold
     case rowSubtitle     // 15 regular
@@ -37,6 +40,9 @@ enum GlossType {
         case .sectionHeader: 22
         case .definition: 18
         case .definitionLarge: 20
+        case .heroDefinition: 26
+        case .heroExample: 17
+        case .rowTitleLarge: 19
         case .example: 16
         case .rowTitle: 17
         case .rowSubtitle: 15
@@ -54,9 +60,9 @@ enum GlossType {
         case .largeTitle, .headword, .headwordPad, .headwordHero, .wordOfDay, .cardWord, .topHit,
              .sectionHeader, .capsLabel, .tag:
             .bold
-        case .dateLine, .definition, .definitionLarge, .rowTitle, .chip:
+        case .dateLine, .definition, .definitionLarge, .heroDefinition, .rowTitle, .rowTitleLarge, .chip:
             .semibold
-        case .example, .rowSubtitle, .body, .callout, .caption:
+        case .example, .heroExample, .rowSubtitle, .body, .callout, .caption:
             .regular
         }
     }
@@ -69,6 +75,7 @@ enum GlossType {
         case .topHit: -0.03
         case .largeTitle: -0.02
         case .sectionHeader, .definition, .definitionLarge: -0.01
+        case .heroDefinition: -0.015
         case .dateLine: 0.02
         case .capsLabel: 0.08
         case .tag: 0.06
@@ -80,9 +87,9 @@ enum GlossType {
         switch self {
         case .largeTitle, .headword, .headwordPad, .headwordHero, .wordOfDay, .cardWord: .largeTitle
         case .topHit: .title
-        case .sectionHeader: .title2
+        case .sectionHeader, .heroDefinition: .title2
         case .definitionLarge: .title3
-        case .definition, .rowTitle, .body: .body
+        case .definition, .rowTitle, .rowTitleLarge, .heroExample, .body: .body
         case .example: .callout
         case .rowSubtitle, .callout: .subheadline
         case .dateLine, .caption, .chip: .footnote
