@@ -14,6 +14,20 @@ Each push to `main` produces an unsigned `Gloss-unsigned.ipa` artifact plus simu
 screenshots; a `v*` tag also attaches the `.ipa` to a GitHub Release. Sign it with your own
 tool before installing.
 
+### Screenshots
+
+`scripts/ci/screenshots.sh` launches the Debug build on an iPhone 17 Pro and a 13-inch iPad Pro
+simulator with DEBUG-only launch arguments (Release builds ignore them):
+
+- `-screen today|search|word|saved|review` opens that screen with built-in sample data;
+- `-appearance light|dark` and `-largeText` (the largest accessibility text size);
+- `-dragDemo` freezes the iPad tab bar's glass lens halfway between Today and Saved.
+
+Before each capture the script waits for the app to write `tmp/gloss-ready` in its data
+container, and it empties the output folder first. The UI test
+`GlossUITests/TabBarDragTests` also runs on both devices: it drags across the tab bar, the
+script captures the lens mid-drag, and the test checks that letting go on Saved switches tabs.
+
 ## Data licence
 
 The dictionary data comes from Wiktionary (CC BY-SA 4.0) via kaikki.org/Wiktextract, Open
