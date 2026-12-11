@@ -53,7 +53,7 @@ shoot() {  # $1 udid, $2 file name, rest = launch arguments
   local udid="$1" name="$2"
   shift 2
   with_timeout 60 xcrun simctl launch --terminate-running-process "$udid" "$BUNDLE_ID" "$@" >/dev/null
-  sleep 4
+  sleep 7
   with_timeout 60 xcrun simctl io "$udid" screenshot --type=png "$OUT/$name.png" >/dev/null 2>&1
   log "  $name"
 }

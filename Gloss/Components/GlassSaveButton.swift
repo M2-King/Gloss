@@ -29,6 +29,8 @@ struct GlassSaveButton: View {
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
+        // A floating control: grow with Dynamic Type, but not so far that it covers the page.
+        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         .glassEffect(isSaved ? .regular.interactive() : .regular.tint(Theme.accent).interactive(), in: .capsule)
         .shadow(color: !isSaved && isNocturne ? Theme.violet.opacity(0.35) : .clear, radius: 15)
         .sensoryFeedback(.success, trigger: isSaved) { _, new in new }
