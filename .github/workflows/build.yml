@@ -85,6 +85,14 @@ jobs:
       - name: Select the latest Xcode
         run: scripts/ci/select-xcode.sh
 
+      # The project references the full dictionary; screenshot mode uses the sample.
+      - name: Download the dictionary (release data-v1)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p Gloss/Resources/Database
+          gh release download data-v1 --pattern gloss.sqlite --dir Gloss/Resources/Database --clobber
+
       - name: Generate the Xcode project
         run: scripts/ci/xcodegen.sh
 

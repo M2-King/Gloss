@@ -150,6 +150,27 @@ struct TopHitCard: View {
     var example: String?
     let open: () -> Void
 
+    @Environment(\.colorScheme) private var colorScheme
+    private var isNocturne: Bool { colorScheme == .dark }
+
+    /// Grey card; in Nocturne a violet inner border and a glow in the top-right corner.
+    private var cardSurface: some View {
+        let shape = RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous)
+        return ZStack(alignment: .topTrailing) {
+            shape.fill(Theme.card)
+            if isNocturne {
+                Circle()
+                    .fill(RadialGradient(colors: [Theme.glow, Theme.glow.opacity(0)], center: .center,
+                                         startRadius: 0, endRadius: 120))
+                    .frame(width: 240, height: 240)
+                    .offset(x: 80, y: -90)
+            }
+        }
+        .clipShape(shape)
+        .overlay(shape.strokeBorder(isNocturne ? Theme.violetLine : .clear, lineWidth: 1))
+        .shadow(color: isNocturne ? .black.opacity(0.45) : .clear, radius: 20, y: 16)
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .center, spacing: 12) {
@@ -163,9 +184,10 @@ struct TopHitCard: View {
                     } label: {
                         Image(systemName: "play.fill")
                             .font(.system(size: 14, weight: .bold))
-                            .foregroundStyle(Theme.accent)
+                            .foregroundStyle(isNocturne ? Theme.onAccent : Theme.accent)
                             .frame(width: 40, height: 40)
-                            .background(Circle().fill(Theme.softAccent))
+                            .background(Circle().fill(isNocturne ? Theme.accent : Theme.softAccent))
+                            .shadow(color: isNocturne ? Theme.glow : .clear, radius: 9)
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Play pronunciation")
@@ -189,7 +211,7 @@ struct TopHitCard: View {
             }
             .padding(18)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .cardBackground()
+            .background { cardSurface }
             .contentShape(RoundedRectangle(cornerRadius: Theme.Radius.card))
             .onTapGesture(perform: open)
             .accessibilityElement(children: .contain)
