@@ -45,6 +45,8 @@ struct WordView: View {
             }
         }
         .navigationBarTitleDisplayMode(.inline)
+        // As in the design, the word page shows the Save button instead of the tab bar.
+        .toolbar(.hidden, for: .tabBar)
         .toolbar {
             if let entry {
                 ToolbarItemGroup(placement: .topBarTrailing) {
@@ -53,10 +55,12 @@ struct WordView: View {
                     } label: {
                         Image(systemName: "speaker.wave.2")
                     }
+                    .tint(Theme.label)
                     .accessibilityLabel("Hear it")
                     ShareLink(item: shareText(entry)) {
                         Image(systemName: "square.and.arrow.up")
                     }
+                    .tint(Theme.label)
                     .accessibilityLabel("Share")
                 }
             }
@@ -96,7 +100,7 @@ struct WordView: View {
             MeaningCard(entry: entry, links: links) { next = $0.word }
                 .padding(.top, 24)
 
-            if links.values.contains(where: { $0.band != .common }) {
+            if hasUnderlinedWords(entry) {
                 Label("Tap an underlined word to look it up.", systemImage: "hand.point.up.left")
                     .glossFont(.caption)
                     .foregroundStyle(Theme.secondaryLabel)
@@ -185,6 +189,15 @@ struct WordView: View {
         loaded = true
         if !LaunchOptions.current.usesSampleData {
             UserStore.recordView(of: full.word, in: context)
+        }
+    }
+
+    /// Whether the meanings card shows any dotted underline (the headword itself is bold, not underlined).
+    private func hasUnderlinedWords(_ entry: Entry) -> Bool {
+        let own = Set([entry.word.lowercased()] + entry.forms)
+        let texts = entry.senses.flatMap { [$0.definition] + $0.examples.prefix(1) }
+        return WordChunk.keys(in: texts).contains { key in
+            !own.contains(key) && (links[key].map { $0.band != .common } ?? false)
         }
     }
 

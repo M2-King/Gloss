@@ -19,7 +19,8 @@ struct GlassSaveButton: View {
                     .font(.system(size: isPill ? 15 : 17, weight: .semibold))
                 Text(isSaved ? savedTitle : "Save to Word Book")
                     .glossFont(isPill ? .callout : .body, weight: .semibold)
-                    .lineLimit(1)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.center)
                     .minimumScaleFactor(0.8)
             }
             .foregroundStyle(isSaved ? Theme.label : Theme.onAccent)

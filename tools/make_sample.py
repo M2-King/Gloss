@@ -22,6 +22,8 @@ SEEDS = [
     "eloquent", "serene", "mundane", "epic", "epiphany", "ephemera", "ephemerality",
     "ephemerally", "fleeting", "transient", "short-lived", "permanent", "lasting",
     "enduring", "stream", "candid", "diligent", "frugal", "run", "happy", "word",
+    # More "ephem…" matches for the search screenshot
+    "ephemeris",
 ]
 
 

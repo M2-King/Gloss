@@ -26,27 +26,30 @@ struct HeroCardBackground: View {
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
         let isNocturne = colorScheme == .dark
-        ZStack(alignment: .topTrailing) {
-            shape.fill(isNocturne ? Theme.card : Theme.accent)
-            if isNocturne {
-                Circle()
-                    .fill(RadialGradient(colors: [Theme.glow, Theme.glow.opacity(0)], center: .center,
-                                         startRadius: 0, endRadius: 160 * ringScale))
-                    .frame(width: 320 * ringScale, height: 320 * ringScale)
-                    .offset(x: 100 * ringScale, y: -120 * ringScale)
-            }
-            ZStack {
-                ForEach(Self.rings, id: \.radius) { ring in
+        // Glow and rings are overlays so they never change the card's size.
+        shape.fill(isNocturne ? Theme.card : Theme.accent)
+            .overlay(alignment: .topTrailing) {
+                if isNocturne {
                     Circle()
-                        .stroke(isNocturne ? Theme.violet.opacity(ring.nocturne) : Color.white.opacity(ring.light),
-                                lineWidth: isNocturne ? 1.6 : 2)
-                        .frame(width: ring.radius * 2 * ringScale, height: ring.radius * 2 * ringScale)
+                        .fill(RadialGradient(colors: [Theme.glow, Theme.glow.opacity(0)], center: .center,
+                                             startRadius: 0, endRadius: 160 * ringScale))
+                        .frame(width: 320 * ringScale, height: 320 * ringScale)
+                        .offset(x: 100 * ringScale, y: -120 * ringScale)
                 }
             }
-            .frame(width: 220 * ringScale, height: 220 * ringScale)
-            .offset(x: ringOffset.width * ringScale, y: ringOffset.height * ringScale)
-        }
-        .clipShape(shape)
+            .overlay(alignment: .topTrailing) {
+                ZStack {
+                    ForEach(Self.rings, id: \.radius) { ring in
+                        Circle()
+                            .stroke(isNocturne ? Theme.violet.opacity(ring.nocturne) : Color.white.opacity(ring.light),
+                                    lineWidth: isNocturne ? 1.6 : 2)
+                            .frame(width: ring.radius * 2 * ringScale, height: ring.radius * 2 * ringScale)
+                    }
+                }
+                .frame(width: 220 * ringScale, height: 220 * ringScale)
+                .offset(x: ringOffset.width * ringScale, y: ringOffset.height * ringScale)
+            }
+            .clipShape(shape)
         .overlay {
             if isNocturne {
                 shape.strokeBorder(Theme.violetLine, lineWidth: 1)
@@ -64,20 +67,27 @@ struct WordOfDayCard: View {
     var onPlay: () -> Void
 
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     private var isNocturne: Bool { colorScheme == .dark }
     /// Secondary text on the card.
     private var soft: Color { isNocturne ? Theme.secondaryLabel : .white.opacity(0.88) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack {
+            // Label and frequency chip side by side, stacked at accessibility sizes.
+            let header = dynamicTypeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+                : AnyLayout(HStackLayout(alignment: .center, spacing: 8))
+            header {
                 Text("WORD OF THE DAY")
                     .glossFont(.capsLabel)
                     .foregroundStyle(soft)
-                Spacer(minLength: 8)
+                if !dynamicTypeSize.isAccessibilitySize { Spacer(minLength: 8) }
                 Text(entry.band.title)
                     .glossFont(.capsLabel, weight: .semibold)
                     .tracking(0)
+                    .lineLimit(1)
+                    .fixedSize()
                     .foregroundStyle(isNocturne ? Theme.chipLabel : .white)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 4)

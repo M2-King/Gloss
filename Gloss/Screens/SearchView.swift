@@ -156,17 +156,18 @@ struct TopHitCard: View {
     /// Grey card; in Nocturne a violet inner border and a glow in the top-right corner.
     private var cardSurface: some View {
         let shape = RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous)
-        return ZStack(alignment: .topTrailing) {
-            shape.fill(Theme.card)
-            if isNocturne {
-                Circle()
-                    .fill(RadialGradient(colors: [Theme.glow, Theme.glow.opacity(0)], center: .center,
-                                         startRadius: 0, endRadius: 120))
-                    .frame(width: 240, height: 240)
-                    .offset(x: 80, y: -90)
+        // The glow is an overlay so it never changes the card's size.
+        return shape.fill(Theme.card)
+            .overlay(alignment: .topTrailing) {
+                if isNocturne {
+                    Circle()
+                        .fill(RadialGradient(colors: [Theme.glow, Theme.glow.opacity(0)], center: .center,
+                                             startRadius: 0, endRadius: 120))
+                        .frame(width: 240, height: 240)
+                        .offset(x: 80, y: -90)
+                }
             }
-        }
-        .clipShape(shape)
+            .clipShape(shape)
         .overlay(shape.strokeBorder(isNocturne ? Theme.violetLine : .clear, lineWidth: 1))
         .shadow(color: isNocturne ? .black.opacity(0.45) : .clear, radius: 20, y: 16)
     }
