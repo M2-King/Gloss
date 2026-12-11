@@ -4,11 +4,13 @@ import SwiftUI
 /// search circle, centred at the bottom of the screen.
 ///
 /// It copies the iOS 26 tab bar's "lens": a long press (0.2 s) or a drag lifts
-/// the selection into a glass capsule about 1.15 times bigger. The lens follows
-/// the finger inside a GlassEffectContainer, plays a selection haptic each time
-/// it moves onto another tab, and on release snaps to the nearest tab with a
-/// spring and switches to it. With Reduce Motion there is no scaling, only a
-/// short fade.
+/// the selection into a glass capsule about 1.15 times bigger, which magnifies
+/// the icons under it. The lens follows the finger inside a
+/// GlassEffectContainer (it is the same glass element as the resting
+/// selection, so it morphs rather than appearing), plays a selection haptic
+/// each time it moves onto another tab, and on release snaps to the nearest
+/// tab with a spring and switches to it. With Reduce Motion there is no
+/// scaling, only a short fade.
 struct PadTabBar: View {
     @Binding var selection: AppTab
     var onSearch: () -> Void
@@ -33,14 +35,33 @@ struct PadTabBar: View {
     private var barWidth: CGFloat { item.width * CGFloat(Self.tabs.count) }
 
     /// `-dragDemo` (screenshots): the lens frozen halfway between Today and Saved.
-    private var shownLensX: CGFloat? {
+    private var liftedX: CGFloat? {
         lensX ?? (LaunchOptions.current.dragDemo ? item.width : nil)
+    }
+    private var isLifted: Bool { liftedX != nil }
+    private var selectedIndex: Int? { Self.tabs.firstIndex(of: selection) }
+    /// Where the lens is: under the finger, or resting on the selected tab.
+    private var lensCentre: CGFloat {
+        liftedX ?? (CGFloat(selectedIndex ?? 0) + 0.5) * item.width
+    }
+    private var lensSize: CGSize {
+        let scale = isLifted ? lensScale : 1
+        return CGSize(width: item.width * scale, height: item.height * scale)
     }
 
     var body: some View {
         GlassEffectContainer(spacing: 6) {
             HStack(spacing: 14) {
-                bar
+                ZStack(alignment: .leading) {
+                    bar
+                    lens
+                        .offset(x: inset + lensCentre - lensSize.width / 2)
+                }
+                .frame(width: barWidth + inset * 2, height: item.height + inset * 2)
+                .contentShape(Capsule())
+                .gesture(lensGesture)
+                .accessibilityElement(children: .contain)
+                .accessibilityLabel("Tabs")
                 searchButton
             }
         }
@@ -49,78 +70,80 @@ struct PadTabBar: View {
         }
     }
 
-    // MARK: Bar
+    // MARK: Bar and lens
 
+    /// The tabs drawn on the bar's glass. The part under the lens is cut out,
+    /// because the lens draws its own (magnified, accent) copy there.
     private var bar: some View {
-        ZStack(alignment: .leading) {
-            Capsule()
-                .fill(.clear)
-                .frame(width: barWidth + inset * 2, height: item.height + inset * 2)
-                .glassEffect(barGlass, in: .capsule)
-                .glassEffectID("bar", in: glassSpace)
-
-            if let x = shownLensX {
-                lens
-                    .offset(x: inset + x - item.width * lensScale / 2)
-                    .transition(reduceMotion
-                        ? AnyTransition.opacity
-                        : AnyTransition.scale(scale: 1 / 1.15).combined(with: .opacity))
-            } else if let index = Self.tabs.firstIndex(of: selection) {
-                Capsule()
-                    .fill(restingFill)
-                    .frame(width: item.width, height: item.height)
-                    .offset(x: inset + CGFloat(index) * item.width)
+        HStack(spacing: 0) {
+            ForEach(Self.tabs, id: \.self) { tab in
+                tabLabel(tab, colour: Theme.label)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(tab.title)
+                    .accessibilityIdentifier("tab.\(tab.rawValue)")
+                    .accessibilityAddTraits(tab == selection ? [.isButton, .isSelected] : .isButton)
+                    .accessibilityAction { selection = tab }
+                    .accessibilityShowsLargeContentViewer {
+                        Label(tab.title, systemImage: tab.symbol)
+                    }
             }
-
-            HStack(spacing: 0) {
-                ForEach(Self.tabs, id: \.self) { tab in
-                    tabItem(tab)
-                }
-            }
-            .padding(.horizontal, inset)
         }
-        .frame(width: barWidth + inset * 2, height: item.height + inset * 2)
-        .contentShape(Capsule())
-        .gesture(lensGesture)
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel("Tabs")
+        .mask {
+            Rectangle()
+                .overlay(alignment: .leading) {
+                    Capsule()
+                        .frame(width: lensSize.width, height: lensSize.height)
+                        .offset(x: lensCentre - lensSize.width / 2)
+                        .blendMode(.destinationOut)
+                }
+                .compositingGroup()
+        }
+        .padding(inset)
+        .glassEffect(barGlass, in: .capsule)
+        .glassEffectID("bar", in: glassSpace)
     }
 
+    /// The selection. At rest it is a soft capsule behind the selected tab;
+    /// lifted, it grows into a clear glass lens that magnifies the tabs under it.
     private var lens: some View {
-        Capsule()
-            .fill(.clear)
-            .frame(width: item.width * lensScale, height: item.height * lensScale)
-            .glassEffect(lensGlass, in: .capsule)
+        let size = lensSize
+        let scale = isLifted ? lensScale : 1
+        let centre = lensCentre
+        let accent = isLifted || selectedIndex != nil
+        return Capsule()
+            .fill(isLifted || selectedIndex == nil ? Color.clear : restingFill)
+            .frame(width: size.width, height: size.height)
+            .overlay(alignment: .leading) {
+                HStack(spacing: 0) {
+                    ForEach(Self.tabs, id: \.self) { tab in
+                        tabLabel(tab, colour: accent ? Theme.accent : Theme.label)
+                    }
+                }
+                .frame(width: barWidth, height: item.height)
+                .scaleEffect(scale, anchor: UnitPoint(x: centre / barWidth, y: 0.5))
+                .offset(x: size.width / 2 - centre)
+            }
+            .clipShape(Capsule())
+            .overlay(Capsule().strokeBorder(lensRim.opacity(isLifted ? 1 : 0), lineWidth: 1))
+            .glassEffect(isLifted ? lensGlass : barGlass, in: .capsule)
             .glassEffectID("lens", in: glassSpace)
-            .overlay(Capsule().strokeBorder(lensRim, lineWidth: 1))
             .allowsHitTesting(false)
             .accessibilityHidden(true)
     }
 
-    private func tabItem(_ tab: AppTab) -> some View {
-        let cover = coverage(of: tab)
-        let lit = shownLensX == nil ? tab == selection : cover >= 0.5
-        return VStack(spacing: 3) {
+    private func tabLabel(_ tab: AppTab, colour: Color) -> some View {
+        VStack(spacing: 3) {
             Image(systemName: tab.symbol)
                 .symbolVariant(tab == selection ? .fill : .none)
                 .font(.system(size: 20, weight: .medium))
                 .frame(height: 24)
             Text(tab.title)
                 .font(.system(size: 11, weight: .semibold))
+                .lineLimit(1)
         }
-        .foregroundStyle(lit ? Theme.accent : Theme.label)
-        // Icons under the lens are magnified with it.
-        .scaleEffect(1 + (lensScale - 1) * cover)
+        .foregroundStyle(colour)
         .frame(width: item.width, height: item.height)
         .contentShape(Rectangle())
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(tab.title)
-        .accessibilityIdentifier("tab.\(tab.rawValue)")
-        .accessibilityAddTraits(tab == selection ? [.isButton, .isSelected] : .isButton)
-        .accessibilityAction { select(tab) }
-        .accessibilityShowsLargeContentViewer {
-            Label(tab.title, systemImage: tab.symbol)
-        }
     }
 
     private var searchButton: some View {
@@ -151,11 +174,11 @@ struct PadTabBar: View {
     }
 
     private var lensGlass: Glass {
-        isNocturne ? Glass.regular.tint(Theme.violet.opacity(0.2)).interactive() : Glass.regular.interactive()
+        isNocturne ? Glass.clear.tint(Theme.violet.opacity(0.18)).interactive() : Glass.clear.interactive()
     }
 
     private var lensRim: Color {
-        isNocturne ? Theme.violetLine : Color.white.opacity(0.7)
+        isNocturne ? Theme.violetLine : Color.black.opacity(0.12)
     }
 
     private var restingFill: Color {
@@ -195,19 +218,17 @@ struct PadTabBar: View {
                 if lensX != nil {
                     drop(at: x)
                 } else {
-                    select(tab(at: clamp(x)))
+                    selection = tab(at: clamp(x))
                 }
             }
     }
 
     private func lift(at x: CGFloat) {
-        let animation: Animation = reduceMotion
-            ? .easeOut(duration: 0.15)
-            : .spring(response: 0.3, dampingFraction: 0.75)
-        withAnimation(animation) {
-            lensX = clamp(x)
+        let target = clamp(x)
+        withAnimation(reduceMotion ? .easeOut(duration: 0.15) : .spring(response: 0.3, dampingFraction: 0.75)) {
+            lensX = target
         }
-        hovered = tab(at: clamp(x))
+        hovered = tab(at: target)
     }
 
     private func moveLens(to x: CGFloat) {
@@ -222,29 +243,15 @@ struct PadTabBar: View {
         hovered = tab(at: target)
     }
 
-    /// Snap to the nearest tab, switch to it, then settle the lens back into the bar.
+    /// Snap to the nearest tab and switch to it; the lens then settles back
+    /// into the bar as the resting selection.
     private func drop(at x: CGFloat) {
         let target = tab(at: clamp(x))
-        let index = CGFloat(Self.tabs.firstIndex(of: target) ?? 0)
-        let snap: Animation = reduceMotion
-            ? .easeOut(duration: 0.15)
-            : .spring(response: 0.35, dampingFraction: 0.8)
-        withAnimation(snap) {
-            lensX = (index + 0.5) * item.width
-        }
-        selection = target
         hovered = nil
-        Task {
-            try? await Task.sleep(for: .milliseconds(reduceMotion ? 150 : 350))
-            guard !pressing else { return }
-            withAnimation(reduceMotion ? .easeOut(duration: 0.15) : .spring(response: 0.3, dampingFraction: 0.85)) {
-                lensX = nil
-            }
+        withAnimation(reduceMotion ? .easeOut(duration: 0.15) : .spring(response: 0.35, dampingFraction: 0.8)) {
+            selection = target
+            lensX = nil
         }
-    }
-
-    private func select(_ tab: AppTab) {
-        selection = tab
     }
 
     // MARK: Geometry
@@ -256,12 +263,5 @@ struct PadTabBar: View {
     private func tab(at x: CGFloat) -> AppTab {
         let index = min(max(Int(x / item.width), 0), Self.tabs.count - 1)
         return Self.tabs[index]
-    }
-
-    /// How much of a tab the lens covers, from 0 to 1.
-    private func coverage(of tab: AppTab) -> CGFloat {
-        guard let x = shownLensX, let index = Self.tabs.firstIndex(of: tab) else { return 0 }
-        let centre = (CGFloat(index) + 0.5) * item.width
-        return max(0, 1 - abs(x - centre) / item.width)
     }
 }

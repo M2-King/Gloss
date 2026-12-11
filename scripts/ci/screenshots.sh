@@ -27,6 +27,8 @@ mkdir -p "$OUT/logs" "$RESULTS"
 NOT_READY=()
 DRAG_RESULTS=()
 WAITED=0
+LANDSCAPE=0
+touch "$RESULTS/.start"
 
 log() { echo "[$(date -u +%H:%M:%S)] $*"; }
 
@@ -101,7 +103,38 @@ shoot() {  # $1 udid, $2 file name, rest = launch arguments
     NOT_READY+=("$name")
     echo "::warning::$name: the app never signalled it was ready"
   fi
-  with_timeout 60 xcrun simctl io "$udid" screenshot --type=png "$OUT/$name.png" >/dev/null 2>&1
+  snap "$udid" "$name"
+}
+
+# Save a PNG of the screen. In landscape, turn it upright if the simulator
+# returned it in the device's portrait pixel layout.
+snap() {  # $1 udid, $2 file name
+  local file="$OUT/$2.png"
+  with_timeout 60 xcrun simctl io "$1" screenshot --type=png "$file" >/dev/null 2>&1
+  if [ "$LANDSCAPE" = 1 ] && [ -f "$file" ]; then
+    local w h
+    w=$(sips -g pixelWidth "$file" | awk '/pixelWidth/ {print $2}')
+    h=$(sips -g pixelHeight "$file" | awk '/pixelHeight/ {print $2}')
+    if [ "${w:-0}" -lt "${h:-0}" ]; then
+      sips -r 270 "$file" >/dev/null
+    fi
+  fi
+}
+
+# Turn the simulator with the DeviceOrientation UI test ($2 = testLandscape or testPortrait).
+rotate() {  # $1 udid, $2 test
+  if [ -z "$XCTESTRUN" ]; then
+    return 1
+  fi
+  log "rotating: $2"
+  if xcodebuild test-without-building -xctestrun "$XCTESTRUN" -destination "id=$1" \
+      -only-testing:"GlossUITests/DeviceOrientation/$2" -parallel-testing-enabled NO \
+      -resultBundlePath "$RESULTS/$2.xcresult" > "$OUT/logs/$2.log" 2>&1; then
+    return 0
+  fi
+  echo "::warning::rotation ($2) failed"
+  grep -E "error:|failed" "$OUT/logs/$2.log" | tail -10
+  return 1
 }
 
 # The live drag test (see the header). $3 = capture name prefix.
@@ -139,7 +172,7 @@ drag_test() {  # $1 = device prefix, $2 = udid, $3 = capture name
     if [ -n "$found" ]; then
       # Press 0.6 s + slide 0.6 s, then an 8 s hold: capture inside the hold.
       sleep 3.5
-      with_timeout 60 xcrun simctl io "$udid" screenshot --type=png "$OUT/$name-$appearance.png" >/dev/null 2>&1
+      snap "$udid" "$name-$appearance"
       log "  $name-$appearance (lens held halfway)"
     else
       echo "::warning::$prefix ($appearance): the drag test never reached the gesture"
@@ -153,6 +186,9 @@ drag_test() {  # $1 = device prefix, $2 = udid, $3 = capture name
       DRAG_RESULTS+=("$prefix $appearance: FAILED (exit $rc)")
       echo "::warning::$prefix drag test ($appearance) failed with exit $rc"
       grep -E "error:|failed|XCTAssert|Test Case" "$OUT/logs/drag-$prefix-$appearance.log" | tail -20
+      # Keep any crash report of the app for diagnosis.
+      find "$HOME/Library/Logs/DiagnosticReports" -name 'Gloss*' -newer "$RESULTS/.start" \
+        -exec cp {} "$OUT/logs/" \; 2>/dev/null
     fi
     rm -f "$found/drag-$appearance.started" 2>/dev/null
   done
@@ -169,6 +205,10 @@ capture() {  # $1 = file prefix, $2 = udid
     --batteryLevel 100 --wifiBars 3 || true
   log "$prefix: warm-up launch"
   launch_and_wait "$udid" 180 -screen today -appearance light || echo "::warning::warm-up launch never got ready"
+  if [ "$prefix" = "ipad" ]; then
+    # The iPad design is landscape.
+    rotate "$udid" testLandscape && LANDSCAPE=1
+  fi
   for screen in "${SCREENS[@]}"; do
     for appearance in light dark; do
       shoot "$udid" "$prefix-$screen-$appearance" -screen "$screen" -appearance "$appearance"
@@ -181,6 +221,13 @@ capture() {  # $1 = file prefix, $2 = udid
       shoot "$udid" "ipad-dragdemo-$appearance" -screen today -appearance "$appearance" -dragDemo
     done
     drag_test ipad "$udid" ipad-draglive
+    # Portrait: the word card's halves stack and the bottom cards wrap.
+    if [ "$LANDSCAPE" = 1 ] && rotate "$udid" testPortrait; then
+      LANDSCAPE=0
+      for appearance in light dark; do
+        shoot "$udid" "ipad-word-portrait-$appearance" -screen word -appearance "$appearance"
+      done
+    fi
   else
     # iPhone uses the system tab bar, whose lens can't be frozen from code, so
     # its "drag demo" capture comes from the live drag test.

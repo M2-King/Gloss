@@ -24,7 +24,9 @@ simulator with DEBUG-only launch arguments (Release builds ignore them):
 - `-dragDemo` freezes the iPad tab bar's glass lens halfway between Today and Saved.
 
 Before each capture the script waits for the app to write `tmp/gloss-ready` in its data
-container, and it empties the output folder first. The UI test
+container, and it empties the output folder first. The iPad is turned to landscape (the
+design's orientation) by the `GlossUITests/DeviceOrientation` helper; the word page is also
+captured in portrait. The UI test
 `GlossUITests/TabBarDragTests` also runs on both devices: it drags across the tab bar, the
 script captures the lens mid-drag, and the test checks that letting go on Saved switches tabs.
 

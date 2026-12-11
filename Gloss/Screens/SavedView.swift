@@ -20,6 +20,7 @@ struct SavedView: View {
     @Environment(\.dictionary) private var dictionary
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Query(sort: \SavedWord.added, order: .reverse) private var saved: [SavedWord]
     @State private var filter: Filter = .all
     @State private var meanings: [String: String] = [:]
@@ -32,7 +33,8 @@ struct SavedView: View {
         NavigationStack {
             ScrollView {
                 Group {
-                    if sizeClass == .regular {
+                    // At accessibility text sizes the iPad columns get too narrow.
+                    if sizeClass == .regular && !dynamicTypeSize.isAccessibilitySize {
                         padLayout
                     } else {
                         phoneLayout
@@ -67,7 +69,7 @@ struct SavedView: View {
             wordList(columns: 1)
                 .padding(.top, 24)
         }
-        .padding(.horizontal, Theme.margin)
+        .padding(.horizontal, sizeClass == .regular ? Theme.padMargin : Theme.margin)
         .readableWidth()
     }
 
@@ -117,7 +119,11 @@ struct SavedView: View {
     }
 
     private var reviewCard: some View {
-        HStack(spacing: 14) {
+        // Text beside the Start button; stacked at accessibility text sizes.
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 14))
+            : AnyLayout(HStackLayout(spacing: 14))
+        return layout {
             VStack(alignment: .leading, spacing: 2) {
                 Text(dueCount == 1 ? "1 word to review" : "\(dueCount) words to review")
                     .glossFont(.rowTitle)
