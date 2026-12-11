@@ -50,7 +50,7 @@ final class RecentSearch {
 }
 
 /// Simple Leitner boxes with intervals of 1, 3, 7, 14 and 30 days.
-enum Leitner {
+nonisolated enum Leitner {
     static let intervals = [1, 3, 7, 14, 30]
     static let knownBox = 4
 

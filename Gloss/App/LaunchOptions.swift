@@ -25,7 +25,7 @@ nonisolated enum Appearance: String, CaseIterable, Identifiable, Sendable {
 /// `-screen today|search|word|saved|review`, `-appearance light|dark`, `-largeText`.
 /// They switch the app to built-in sample data. Release builds ignore them.
 nonisolated struct LaunchOptions: Sendable {
-    enum Screen: String, Sendable {
+    nonisolated enum Screen: String, Sendable {
         case today, search, word, saved, review
     }
 

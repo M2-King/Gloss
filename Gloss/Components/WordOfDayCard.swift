@@ -11,6 +11,18 @@ struct HeroCardBackground: View {
 
     @Environment(\.colorScheme) private var colorScheme
 
+    private struct Ring: Hashable {
+        let radius: CGFloat
+        let light: Double     // white ring opacity on the black card
+        let nocturne: Double  // violet ring opacity in dark mode
+    }
+
+    private static let rings = [
+        Ring(radius: 36, light: 0.16, nocturne: 0.32),
+        Ring(radius: 66, light: 0.11, nocturne: 0.20),
+        Ring(radius: 98, light: 0.07, nocturne: 0.12),
+    ]
+
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
         let isNocturne = colorScheme == .dark
@@ -24,11 +36,11 @@ struct HeroCardBackground: View {
                     .offset(x: 100 * ringScale, y: -120 * ringScale)
             }
             ZStack {
-                ForEach(Array([(36.0, 0.16, 0.32), (66.0, 0.11, 0.20), (98.0, 0.07, 0.12)].enumerated()), id: \.offset) { _, ring in
+                ForEach(Self.rings, id: \.radius) { ring in
                     Circle()
-                        .stroke(isNocturne ? Theme.violet.opacity(ring.2) : Color.white.opacity(ring.1),
+                        .stroke(isNocturne ? Theme.violet.opacity(ring.nocturne) : Color.white.opacity(ring.light),
                                 lineWidth: isNocturne ? 1.6 : 2)
-                        .frame(width: ring.0 * 2 * ringScale, height: ring.0 * 2 * ringScale)
+                        .frame(width: ring.radius * 2 * ringScale, height: ring.radius * 2 * ringScale)
                 }
             }
             .frame(width: 220 * ringScale, height: 220 * ringScale)

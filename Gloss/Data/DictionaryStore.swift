@@ -317,6 +317,13 @@ nonisolated private final class HeadwordIndex: @unchecked Sendable {
     }
 }
 
+private nonisolated struct DictionaryKey: EnvironmentKey {
+    static let defaultValue: DictionaryStore = .shared
+}
+
 extension EnvironmentValues {
-    @Entry var dictionary: DictionaryStore = .shared
+    nonisolated var dictionary: DictionaryStore {
+        get { self[DictionaryKey.self] }
+        set { self[DictionaryKey.self] = newValue }
+    }
 }
