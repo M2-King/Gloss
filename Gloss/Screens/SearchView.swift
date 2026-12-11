@@ -1,0 +1,251 @@
+import SwiftData
+import SwiftUI
+
+/// The search tab. The field sits at the bottom (iOS 26). Results update on every
+/// keystroke and every row already shows its meaning.
+struct SearchView: View {
+    @Environment(\.dictionary) private var dictionary
+    @Environment(\.modelContext) private var context
+    @Query(sort: \RecentSearch.date, order: .reverse) private var recentSearches: [RecentSearch]
+    /// The text of the tab bar's search field (`.searchable` lives on the TabView).
+    @Binding var query: String
+    @State private var hits: [SearchHit] = []
+    @State private var topExample: String?
+    @State private var suggestions: [EntrySummary] = []
+    @State private var path: [Route] = []
+
+    private var trimmed: String { query.trimmingCharacters(in: .whitespaces) }
+
+    var body: some View {
+        NavigationStack(path: $path) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    ScreenTitle("Search")
+                        .padding(.top, 8)
+                    if trimmed.isEmpty {
+                        emptyState
+                    } else if let top = hits.first {
+                        results(top: top)
+                    } else {
+                        noMatches
+                    }
+                }
+                .padding(.horizontal, Theme.margin)
+                .padding(.bottom, 32)
+                .readableWidth()
+            }
+            .scrollDismissesKeyboard(.interactively)
+            .background(GlossBackground())
+            .toolbar(.hidden, for: .navigationBar)
+            .glossDestinations()
+        }
+        .onSubmit(of: .search) {
+            if let top = hits.first { open(top.entry.word) }
+        }
+        .onChange(of: query, initial: true) { _, _ in runSearch() }
+    }
+
+    // MARK: States
+
+    @ViewBuilder
+    private var emptyState: some View {
+        Text("Start typing. The meaning shows up next to every word, so you rarely need to tap.")
+            .glossFont(.body)
+            .foregroundStyle(Theme.secondaryLabel)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.top, 12)
+        if !recentSearches.isEmpty {
+            ListCaption(text: "Recent searches")
+                .padding(.top, 28)
+            FlowLayout(spacing: 8, lineSpacing: 8) {
+                ForEach(recentSearches.prefix(12)) { recent in
+                    RecentChip(text: recent.query) { query = recent.query }
+                }
+            }
+            .padding(.top, 10)
+        }
+    }
+
+    @ViewBuilder
+    private func results(top: SearchHit) -> some View {
+        ListCaption(text: "Top hit")
+            .padding(.top, 20)
+        TopHitCard(hit: top, query: trimmed, example: topExample) { open(top.entry.word) }
+            .padding(.top, 8)
+        let more = Array(hits.dropFirst())
+        if !more.isEmpty {
+            ListCaption(text: "More words")
+                .padding(.top, 24)
+            GroupedCard(items: more) { hit in
+                Button { open(hit.entry.word) } label: {
+                    SearchRow(hit: hit, query: trimmed)
+                }
+                .buttonStyle(.plain)
+            }
+            .padding(.top, 8)
+        }
+    }
+
+    @ViewBuilder
+    private var noMatches: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("No words start with “\(trimmed)”")
+                .glossFont(.rowTitle)
+                .foregroundStyle(Theme.label)
+            Text(suggestions.isEmpty ? "Check the spelling, or try fewer letters." : "Did you mean one of these?")
+                .glossFont(.callout)
+                .foregroundStyle(Theme.secondaryLabel)
+        }
+        .padding(.horizontal, 20)
+        .padding(.vertical, 22)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .cardBackground()
+        .padding(.top, 28)
+        if !suggestions.isEmpty {
+            GroupedCard(items: suggestions) { entry in
+                Button { open(entry.word) } label: {
+                    WordRow(word: entry.word, meaning: entry.shortDef.asListMeaning)
+                }
+                .buttonStyle(.plain)
+            }
+            .padding(.top, 12)
+        }
+    }
+
+    // MARK: Actions
+
+    private func runSearch() {
+        let q = trimmed
+        guard !q.isEmpty else {
+            hits = []
+            suggestions = []
+            topExample = nil
+            return
+        }
+        hits = dictionary.search(q)
+        topExample = hits.first.flatMap { dictionary.firstExample(id: $0.entry.id) }
+        if hits.isEmpty {
+            let store = dictionary
+            Task {
+                let found = await Task.detached { store.suggestions(for: q) }.value
+                if trimmed == q { suggestions = found }
+            }
+        } else {
+            suggestions = []
+        }
+    }
+
+    private func open(_ word: String) {
+        if !LaunchOptions.current.usesSampleData {
+            UserStore.recordSearch(trimmed.isEmpty ? word : trimmed, in: context)
+        }
+        path.append(.word(word))
+    }
+}
+
+/// The bigger first result, with a play button and an example.
+struct TopHitCard: View {
+    let hit: SearchHit
+    let query: String
+    var example: String?
+    let open: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+                HStack(alignment: .center, spacing: 12) {
+                    PrefixText(word: hit.entry.word, prefix: hit.matchedForm == nil ? query : "")
+                        .glossFont(.topHit)
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.7)
+                    Spacer(minLength: 0)
+                    Button {
+                        Speaker.shared.speak(hit.entry.word)
+                    } label: {
+                        Image(systemName: "play.fill")
+                            .font(.system(size: 14, weight: .bold))
+                            .foregroundStyle(Theme.accent)
+                            .frame(width: 40, height: 40)
+                            .background(Circle().fill(Theme.softAccent))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Play pronunciation")
+                }
+                Text(hit.matchedForm.map { "\(hit.entry.pos) · form “\($0)”" } ?? hit.entry.pos)
+                    .glossFont(.caption)
+                    .foregroundStyle(Theme.secondaryLabel)
+                    .padding(.top, 2)
+                Text(hit.entry.shortDef)
+                    .glossFont(.rowTitle)
+                    .foregroundStyle(Theme.label)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 10)
+                if let example {
+                    Text(example)
+                        .glossFont(.callout)
+                        .foregroundStyle(Theme.secondaryLabel)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.top, 4)
+                }
+            }
+            .padding(18)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .cardBackground()
+            .contentShape(RoundedRectangle(cornerRadius: Theme.Radius.card))
+            .onTapGesture(perform: open)
+            .accessibilityElement(children: .contain)
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction { open() }
+    }
+}
+
+/// A "More words" row: word with the typed prefix in black, part of speech,
+/// and the meaning on one line.
+struct SearchRow: View {
+    let hit: SearchHit
+    let query: String
+
+    var body: some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    PrefixText(word: hit.entry.word, prefix: hit.matchedForm == nil ? query : "")
+                        .glossFont(.rowTitle)
+                    Text(hit.entry.pos)
+                        .glossFont(.caption)
+                        .foregroundStyle(Theme.secondaryLabel)
+                }
+                Text(hit.entry.shortDef)
+                    .glossFont(.rowSubtitle)
+                    .foregroundStyle(Theme.secondaryLabel)
+                    .lineLimit(1)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Chevron()
+        }
+        .padding(.vertical, 12)
+        .padding(.trailing, 16)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// The typed prefix in the label colour, the rest of the word in grey.
+struct PrefixText: View {
+    let word: String
+    let prefix: String
+
+    var body: some View {
+        Text(attributed)
+            .accessibilityLabel(word)
+    }
+
+    private var attributed: AttributedString {
+        var text = AttributedString(word)
+        text.foregroundColor = Theme.label
+        let p = prefix.trimmingCharacters(in: .whitespaces)
+        guard !p.isEmpty, word.lowercased().hasPrefix(p.lowercased()) else { return text }
+        let start = text.characters.index(text.startIndex, offsetBy: p.count)
+        text[start..<text.endIndex].foregroundColor = Theme.secondaryLabel
+        return text
+    }
+}

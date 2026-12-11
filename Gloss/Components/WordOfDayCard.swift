@@ -1,0 +1,117 @@
+import SwiftUI
+
+/// Hero card shared by the Word of the Day (Today) and the iPad word card.
+/// Light mode: black card, white text, faint white rings in the top-right corner.
+/// Dark mode (Nocturne): dark surface, violet inner border, violet rings and a glow.
+struct HeroCardBackground: View {
+    var cornerRadius: CGFloat = Theme.Radius.hero
+    /// Ring set size; the iPad card uses bigger, fainter rings.
+    var ringScale: CGFloat = 1
+    var ringOffset = CGSize(width: 70, height: -70)
+
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        let isNocturne = colorScheme == .dark
+        ZStack(alignment: .topTrailing) {
+            shape.fill(isNocturne ? Theme.card : Theme.accent)
+            if isNocturne {
+                Circle()
+                    .fill(RadialGradient(colors: [Theme.glow, Theme.glow.opacity(0)], center: .center,
+                                         startRadius: 0, endRadius: 160 * ringScale))
+                    .frame(width: 320 * ringScale, height: 320 * ringScale)
+                    .offset(x: 100 * ringScale, y: -120 * ringScale)
+            }
+            ZStack {
+                ForEach(Array([(36.0, 0.16, 0.32), (66.0, 0.11, 0.20), (98.0, 0.07, 0.12)].enumerated()), id: \.offset) { _, ring in
+                    Circle()
+                        .stroke(isNocturne ? Theme.violet.opacity(ring.2) : Color.white.opacity(ring.1),
+                                lineWidth: isNocturne ? 1.6 : 2)
+                        .frame(width: ring.0 * 2 * ringScale, height: ring.0 * 2 * ringScale)
+                }
+            }
+            .frame(width: 220 * ringScale, height: 220 * ringScale)
+            .offset(x: ringOffset.width * ringScale, y: ringOffset.height * ringScale)
+        }
+        .clipShape(shape)
+        .overlay {
+            if isNocturne {
+                shape.strokeBorder(Theme.violetLine, lineWidth: 1)
+            }
+        }
+        .shadow(color: isNocturne ? .black.opacity(0.55) : .black.opacity(0.2), radius: isNocturne ? 25 : 16,
+                y: isNocturne ? 20 : 14)
+        .accessibilityHidden(true)
+    }
+}
+
+struct WordOfDayCard: View {
+    let entry: EntrySummary
+    var example: String?
+    var onPlay: () -> Void
+
+    @Environment(\.colorScheme) private var colorScheme
+    private var isNocturne: Bool { colorScheme == .dark }
+    /// Secondary text on the card.
+    private var soft: Color { isNocturne ? Theme.secondaryLabel : .white.opacity(0.88) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack {
+                Text("WORD OF THE DAY")
+                    .glossFont(.capsLabel)
+                    .foregroundStyle(soft)
+                Spacer(minLength: 8)
+                Text(entry.band.title)
+                    .glossFont(.capsLabel, weight: .semibold)
+                    .tracking(0)
+                    .foregroundStyle(isNocturne ? Theme.chipLabel : .white)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 4)
+                    .background(Capsule().fill(isNocturne ? Color.white.opacity(0.06) : Color.white.opacity(0.16)))
+                    .overlay(Capsule().strokeBorder(isNocturne ? Color.white.opacity(0.12) : .clear, lineWidth: 1))
+            }
+            Text(entry.word)
+                .glossFont(.wordOfDay)
+                .foregroundStyle(.white)
+                .lineLimit(2)
+                .minimumScaleFactor(0.6)
+                .padding(.top, 26)
+            if let dots = StressDots(entry: entry, style: isNocturne ? .standard : .inverted,
+                                     textStyle: .callout, spacing: 14, showsHint: false) {
+                dots.padding(.top, 10)
+            }
+            Text(entry.shortDef)
+                .glossFont(.definitionLarge)
+                .foregroundStyle(isNocturne ? Theme.label : .white)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, 18)
+            if let example {
+                Text(example)
+                    .glossFont(.callout)
+                    .foregroundStyle(soft)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 6)
+            }
+            HStack(spacing: 10) {
+                if let ipa = entry.ipa {
+                    IPAButton(ipa: ipa, style: .hero, compact: true, action: onPlay)
+                } else {
+                    IPAButton(ipa: "Listen", style: .hero, compact: true, action: onPlay)
+                }
+                Text(entry.pos)
+                    .glossFont(.callout)
+                    .foregroundStyle(soft)
+            }
+            .padding(.top, 20)
+        }
+        .padding(.top, 20)
+        .padding(.horizontal, 22)
+        .padding(.bottom, 22)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(HeroCardBackground())
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Word of the day: \(entry.word)")
+    }
+}

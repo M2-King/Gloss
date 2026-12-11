@@ -1,0 +1,82 @@
+# XcodeGen spec. CI runs `xcodegen generate` to create Gloss.xcodeproj (not committed).
+name: Gloss
+options:
+  bundleIdPrefix: io.github.m2king
+  deploymentTarget:
+    iOS: "26.0"
+  createIntermediateGroups: true
+  developmentLanguage: en
+
+packages:
+  GRDB:
+    url: https://github.com/groue/GRDB.swift
+    from: "7.0.0"
+
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
+    SWIFT_APPROACHABLE_CONCURRENCY: YES
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    CODE_SIGN_STYLE: Manual
+    DEVELOPMENT_TEAM: ""
+    CODE_SIGN_IDENTITY: ""
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+
+targets:
+  Gloss:
+    type: application
+    platform: iOS
+    sources:
+      - path: Gloss
+        excludes:
+          - "Resources/Database/**"
+      # Tiny dictionary for previews, tests and the screenshot job.
+      - path: data/gloss-sample.sqlite
+        buildPhase: resources
+      # The full dictionary, downloaded by CI from the data-v1 release.
+      - path: Gloss/Resources/Database/gloss.sqlite
+        buildPhase: resources
+        optional: true
+    dependencies:
+      - package: GRDB
+    info:
+      path: Gloss/Info.plist
+      properties:
+        CFBundleDisplayName: Gloss
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSRequiresIPhoneOS: true
+        UILaunchScreen:
+          UIColorName: LaunchBackground
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: true
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        ITSAppUsesNonExemptEncryption: false
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.m2king.Gloss
+        PRODUCT_NAME: Gloss
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        ENABLE_PREVIEWS: YES
+        GENERATE_INFOPLIST_FILE: NO
+        CODE_SIGN_ENTITLEMENTS: ""
+
+schemes:
+  Gloss:
+    build:
+      targets:
+        Gloss: all
+    run:
+      config: Debug
+    archive:
+      config: Release
