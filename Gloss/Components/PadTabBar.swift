@@ -65,6 +65,12 @@ struct PadTabBar: View {
                 searchButton
             }
         }
+        // The lens's contents sit above the glass: content drawn inside a
+        // lifted glass element didn't show (CI screenshots, iOS 26.5).
+        .overlay(alignment: .leading) {
+            lensContents
+                .offset(x: inset + lensCentre - lensSize.width / 2)
+        }
         .sensoryFeedback(.selection, trigger: hovered) { old, new in
             old != nil && new != nil
         }
@@ -103,9 +109,21 @@ struct PadTabBar: View {
         .glassEffectID("bar", in: glassSpace)
     }
 
-    /// The selection. At rest it is a soft capsule behind the selected tab;
-    /// lifted, it grows into a clear glass lens that magnifies the tabs under it.
+    /// The selection's glass. At rest it blends into the bar; lifted, it grows
+    /// into a glass lens that bulges out of the bar.
     private var lens: some View {
+        Capsule()
+            .fill(Color.clear)
+            .frame(width: lensSize.width, height: lensSize.height)
+            .glassEffect(isLifted ? lensGlass : barGlass, in: .capsule)
+            .glassEffectID("lens", in: glassSpace)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+
+    /// What the lens shows: at rest a soft capsule behind the selected tab;
+    /// lifted, the tabs under it magnified in the accent colour, with a rim.
+    private var lensContents: some View {
         let size = lensSize
         let scale = isLifted ? lensScale : 1
         let centre = lensCentre
@@ -125,8 +143,6 @@ struct PadTabBar: View {
             }
             .clipShape(Capsule())
             .overlay(Capsule().strokeBorder(lensRim.opacity(isLifted ? 1 : 0), lineWidth: 1))
-            .glassEffect(isLifted ? lensGlass : barGlass, in: .capsule)
-            .glassEffectID("lens", in: glassSpace)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
     }
@@ -174,7 +190,7 @@ struct PadTabBar: View {
     }
 
     private var lensGlass: Glass {
-        isNocturne ? Glass.clear.tint(Theme.violet.opacity(0.18)).interactive() : Glass.clear.interactive()
+        isNocturne ? Glass.regular.tint(Theme.violet.opacity(0.18)).interactive() : Glass.regular.interactive()
     }
 
     private var lensRim: Color {

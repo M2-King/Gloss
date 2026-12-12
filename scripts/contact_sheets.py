@@ -40,8 +40,13 @@ def sheet(rows: list[list[str]], height: int, name: str) -> None:
 
 
 screens = ["today", "search", "word", "saved", "review"]
-for device, h in (("iphone", 900), ("ipad", 620)):
-    sheet([[f"{device}-{s}-{a}" for s in screens] for a in ("light", "dark")], h, f"{device}-screens.png")
-    sheet([[f"{device}-{s}-largetext" for s in screens]], h, f"{device}-largetext.png")
+# iPhone: every screen, light over dark, plus the largest text size.
+sheet([[f"iphone-{s}-{a}" for s in screens] for a in ("light", "dark")], 900, "iphone-screens.png")
+sheet([[f"iphone-{s}-largetext" for s in screens]], 900, "iphone-largetext.png")
 sheet([["iphone-dragdemo-light", "iphone-dragdemo-dark"]], 1100, "iphone-dragdemo.png")
-sheet([["ipad-dragdemo-light", "ipad-dragdemo-dark"], ["ipad-draglive-light", "ipad-draglive-dark"]], 700, "ipad-dragdemo.png")
+# iPad (landscape): one sheet per screen pair, light left and dark right.
+for pair in (["today", "search"], ["word", "saved"], ["review"]):
+    sheet([[f"ipad-{s}-light", f"ipad-{s}-dark"] for s in pair], 560, f"ipad-{'-'.join(pair)}.png")
+sheet([["ipad-word-largetext", "ipad-saved-largetext"]], 560, "ipad-largetext.png")
+sheet([["ipad-word-portrait-light", "ipad-word-portrait-dark"]], 900, "ipad-word-portrait.png")
+sheet([["ipad-dragdemo-light", "ipad-dragdemo-dark"], ["ipad-draglive-light"]], 560, "ipad-dragdemo.png")
