@@ -50,7 +50,7 @@ final class AccessibilityAuditTests: XCTestCase {
         let names: [(XCUIAccessibilityAuditType, String)] = [
             (.contrast, "contrast"), (.elementDetection, "element detection"), (.hitRegion, "hit region"),
             (.sufficientElementDescription, "description"), (.dynamicType, "Dynamic Type"),
-            (.textClipped, "clipped text"), (.trait, "trait"), (.action, "action"), (.parentChild, "parent/child"),
+            (.textClipped, "clipped text"), (.trait, "trait"),
         ]
         let found = names.filter { type.contains($0.0) }.map { $0.1 }
         return found.isEmpty ? "other" : found.joined(separator: ", ")
