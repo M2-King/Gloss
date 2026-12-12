@@ -35,6 +35,8 @@ struct PhraseMeaningCard: View {
     let canAddSentence: Bool
     let onAddSentence: () -> Void
     let onSave: () -> Void
+    /// Dictionary card: "Full entry ›" opens the phrase's word page.
+    var onOpenEntry: (() -> Void)?
 
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -59,6 +61,19 @@ struct PhraseMeaningCard: View {
                     .foregroundStyle(isNocturne ? Theme.secondaryLabel : .white.opacity(0.75))
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, 14)
+            } else if case .dictionary = state, let onOpenEntry {
+                Button(action: onOpenEntry) {
+                    Text("Full entry ›")
+                        .glossFont(.callout, weight: .semibold)
+                        .foregroundStyle(isNocturne ? Theme.accent : .white.opacity(0.88))
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .padding(.top, 4)
+                .padding(.bottom, -12)
+                .accessibilityLabel("Full entry")
+                .accessibilityHint("Opens this phrase's page")
             }
         }
         .padding(.top, 20)

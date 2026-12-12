@@ -187,7 +187,7 @@ struct SearchView: View {
     /// the hard words of a sentence). iPad: the card, a and b on the left, c on the right.
     @ViewBuilder
     private func phraseResults(_ results: PhraseResults) -> some View {
-        let hasLeft = meaning != nil || !results.phrases.isEmpty || !results.examples.isEmpty
+        let hasLeft = meaning != nil || !listedPhrases(results).isEmpty || !results.examples.isEmpty
         if results.isEmpty && !results.isSentence && meaning == nil {
             Text("Gloss has no phrase, example or word that matches. Check the spelling of each word.")
                 .glossFont(.body)
@@ -228,17 +228,25 @@ struct SearchView: View {
             PhraseMeaningCard(phrase: cardPhrase, state: state, isSaved: isCardSaved(state),
                               canAddSentence: explain.isAvailable,
                               onAddSentence: { openContext(phrase: cardPhrase) },
-                              onSave: { toggleCardSaved(state) })
+                              onSave: { toggleCardSaved(state) },
+                              onOpenEntry: { if case .dictionary(let entry) = state { open(entry.word) } })
                 .padding(.top, 16)
         }
     }
 
+    /// Phrase headwords, without the one the dictionary card already shows.
+    private func listedPhrases(_ results: PhraseResults) -> [EntrySummary] {
+        guard case .dictionary(let shown)? = meaning else { return results.phrases }
+        return results.phrases.filter { $0.id != shown.id }
+    }
+
     @ViewBuilder
     private func phraseAndExampleSections(_ results: PhraseResults) -> some View {
-        if !results.phrases.isEmpty {
+        let phrases = listedPhrases(results)
+        if !phrases.isEmpty {
             ListCaption(text: "Phrases")
-                .padding(.top, 20)
-            GroupedCard(items: results.phrases) { entry in
+                .padding(.top, meaning == nil ? 20 : 24)
+            GroupedCard(items: phrases) { entry in
                 Button { open(entry.word) } label: {
                     WordRow(word: entry.word, meaning: entry.shortDef.asListMeaning)
                 }

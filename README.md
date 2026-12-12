@@ -40,10 +40,11 @@ also run on the iPhone and their results are saved as `unit-tests.txt`; the job 
 
 ### Whole-phrase meanings (Apple Intelligence)
 
-Searching 2–6 words shows a meaning card on top (`Gloss/Explain`). A phrase that is a
-dictionary entry shows its definition and never calls the model. Otherwise Apple's on-device
-model (FoundationModels) writes one simple sentence, grounded in each word's first dictionary
-sense. "In a sentence" explains the phrase in the user's own sentence. Nothing leaves the
+Searching 2–6 words (phrase mode) shows a meaning card on top (`Gloss/Explain`); 7+ words or
+a final . ? ! is sentence mode (no card, "Hard words in this sentence"). A phrase that is a
+dictionary entry shows its definition and a "Full entry ›" link, and never calls the model.
+Otherwise Apple's on-device model (FoundationModels) writes one simple sentence, grounded in
+each word's dictionary senses: the sense whose example contains the phrase, else the first three. "In a sentence" explains the phrase in the user's own sentence. Nothing leaves the
 device. Answers are checked (`ExplainRules`: length, numbers/days/months not in the input, the
 phrase itself) and retried once, then cached in SwiftData by phrase, sentence and model version.
 Without Apple Intelligence a grey line replaces the card and everything else works as before.

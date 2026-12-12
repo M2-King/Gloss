@@ -3,7 +3,8 @@ import GRDB
 
 /// What a search of two or more words shows ("occasional showers"), in this order.
 nonisolated struct PhraseResults: Equatable, Sendable {
-    /// 5+ words, or ends with . ? ! — then only the hard words are listed.
+    /// 7+ words, or ends with . ? ! — then there is no meaning card and only the
+    /// hard words are listed. Anything else of 2+ words is a phrase.
     var isSentence = false
     /// a. Phrase headwords that match, or contain all the words in order ("give up").
     var phrases: [EntrySummary] = []
@@ -62,7 +63,7 @@ nonisolated enum PhraseQuery {
     static func isPhrase(_ text: String) -> Bool { words(text).count >= 2 }
 
     static func looksLikeSentence(_ text: String, wordCount: Int) -> Bool {
-        if wordCount >= 5 { return true }
+        if wordCount >= 7 { return true }
         guard let last = text.trimmingCharacters(in: .whitespacesAndNewlines).last else { return false }
         return ".?!".contains(last)
     }
@@ -313,6 +314,7 @@ nonisolated extension DictionaryStore {
         return (try? dbQueue.read { db -> PhraseHelp in
             var help = PhraseHelp()
             var contentIDs: [Int64] = []
+            var pending: [(word: String, senses: [Sense])] = []
             for word in typed {
                 guard let base = try Self.baseEntry(word, db: db) else { continue }
                 var forms = try Set(String.fetchAll(db, sql: "SELECT form FROM form WHERE entry_id = ?",
@@ -332,13 +334,21 @@ nonisolated extension DictionaryStore {
                                                  arguments: [id]) else { continue }
                 let summary = Self.summary(row)
                 help.words.append(summary)
-                // Simple English senses come first in the table, so the first sense is
-                // the first Simple English one when the word has any.
-                if let definition = try String.fetchOne(db, sql: """
-                    SELECT def FROM sense WHERE entry_id = ? ORDER BY ord LIMIT 1
-                    """, arguments: [id]) {
-                    help.grounding.append(GroundingWord(word: summary.word, meaning: definition))
+                // Simple English senses come first in the table.
+                let senses = try Row.fetchAll(db, sql: """
+                    SELECT ord, pos, def, ex1, ex2 FROM sense WHERE entry_id = ? ORDER BY ord
+                    """, arguments: [id]).map { r -> Sense in
+                    let ex1: String? = r["ex1"]
+                    let ex2: String? = r["ex2"]
+                    return Sense(id: r["ord"], pos: r["pos"], definition: r["def"],
+                                 examples: [ex1, ex2].compactMap { $0 }, domain: nil, register: nil)
                 }
+                if !senses.isEmpty { pending.append((word: summary.word, senses: senses)) }
+            }
+            // The senses that fit: the one whose example has the phrase, or the first three.
+            for (word, senses) in pending {
+                let meanings = ExplainRules.groundingMeanings(senses: senses, phrase: phrase, extraForms: help.forms)
+                help.grounding.append(GroundingWord(word: word, meanings: meanings))
             }
             return help
         }) ?? PhraseHelp()

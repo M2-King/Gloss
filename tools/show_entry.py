@@ -111,7 +111,7 @@ def phrase(db: sqlite3.Connection, raw: str) -> None:
     if len(words) < 2:
         print(f"{raw!r}: one word, uses the normal search")
         return
-    sentence = len(words) >= 5 or raw.strip()[-1:] in ".?!"
+    sentence = len(words) >= 7 or raw.strip()[-1:] in ".?!"
 
     def headword(tok: str) -> tuple[int, float] | None:
         return db.execute("SELECT e.id, e.zipf FROM term t JOIN entry e ON e.id = t.entry_id "

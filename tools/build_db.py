@@ -57,6 +57,9 @@ from wordnet import WordNet  # noqa: E402
 
 MIN_ZIPF = 2.0            # keep headwords at or above this (plus all of Simple)
 MIN_PHRASE_ZIPF = 3.0     # multi-word headwords from en.wiktionary need more
+# ...except idioms (a sense tagged "idiomatic"): wordfreq can only estimate a
+# phrase from its words, which says nothing about "kick the bucket". They need
+# only the translations (--min-trans-phrase).
 MAX_SENSES = 8
 MAX_SENSES_PER_POS = 4
 MAX_RELATIONS = 6
@@ -377,6 +380,7 @@ class Word:
     en_us: bool = False
     en_hyph: bool = False
     en_etym: bool = False
+    idiom: bool = False     # a multi-word entry with a sense tagged "idiomatic"
 
 
 words: dict[str, Word] = {}
@@ -517,8 +521,9 @@ def load_en(path: str, simple_words: set[str]) -> None:
         pos = d.get("pos")
         if not word or not HEADWORD_OK.match(word):
             continue
+        idiomatic = " " in word and any("idiomatic" in (s.get("tags") or []) for s in d.get("senses") or [])
         z = zipf(word)
-        if z < MIN_ZIPF and word not in simple_words:
+        if z < MIN_ZIPF and word not in simple_words and not idiomatic:
             continue
         stats["en_entries_seen"] += 1
         senses: list[Sense] = []
@@ -566,6 +571,7 @@ def load_en(path: str, simple_words: set[str]) -> None:
             w = words[word]
         if w is None:
             continue
+        w.idiom = w.idiom or idiomatic
         w.syn += syn + entry_list(d.get("synonyms"), pos)
         w.ant += ant + entry_list(d.get("antonyms"), pos)
         w.colloc += [(0, c, False) for c in colloc]
@@ -749,7 +755,14 @@ def build(args) -> None:
             continue
         z = zipf(w.word)
         kind = headword_kind(w.word)
-        if not w.senses_simple:
+        if kind == "phrase" and w.idiom and not w.senses_simple:
+            # Idioms: wordfreq's estimate from the words means nothing here (it
+            # dropped "kick the bucket"), so only the translations count.
+            if w.trans < args.min_trans_phrase:
+                continue
+            if z < MIN_PHRASE_ZIPF:
+                stats["idioms_below_phrase_zipf"] += 1
+        elif not w.senses_simple:
             # wordfreq estimates phrases and compounds from their parts, which
             # overrates them, so those also need translations on Wiktionary
             # (a good sign that people really use them).
@@ -767,6 +780,7 @@ def build(args) -> None:
         kinds[kind] += 1
         chosen.append((w, senses, z))
     print("  kept: " + ", ".join(f"{k} {v:,}" for k, v in kinds.most_common()), flush=True)
+    print(f"  idioms kept below the phrase frequency: {stats['idioms_below_phrase_zipf']:,}", flush=True)
     # Most frequent first; "and" before "AND".
     chosen.sort(key=lambda t: (-t[2], t[0].word.lower(), t[0].word != t[0].word.lower(), t[0].word))
     ids = {w.word: i for i, (w, _, _) in enumerate(chosen, 1)}

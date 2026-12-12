@@ -1,9 +1,10 @@
 import Foundation
 
-/// A dictionary meaning sent with the prompt as grounding ("shower: A shower is a light rain.").
+/// Dictionary meanings sent with the prompt as grounding ("shower: A shower is a light rain.").
 nonisolated struct GroundingWord: Hashable, Sendable {
     let word: String
-    let meaning: String
+    /// The sense whose example has the phrase, or else the first three, as short glosses.
+    let meanings: [String]
 }
 
 /// What the model and the "In a sentence" screen need from the dictionary for a
@@ -11,7 +12,7 @@ nonisolated struct GroundingWord: Hashable, Sendable {
 nonisolated struct PhraseHelp: Equatable, Sendable {
     /// The content words, for the "The words" chips (at most six).
     var words: [EntrySummary] = []
-    /// Each content word's first sense: Simple English when it has one, else the first full sense.
+    /// Each content word's senses for the model (see ExplainRules.groundingMeanings).
     var grounding: [GroundingWord] = []
     /// Each typed word's forms in the dictionary (run: ran, running, runs), for
     /// the phrase-in-sentence check.
@@ -29,7 +30,7 @@ nonisolated enum ExplainRules {
     static let maxGroundingWords = 6
     /// Part of the cache key. Bump it when the instructions or prompts change, so
     /// old answers are not reused.
-    static let promptVersion = "p1"
+    static let promptVersion = "p2"
 
     /// The session's instructions (not part of the prompt).
     static let instructions = """
@@ -49,12 +50,11 @@ nonisolated enum ExplainRules {
 
     // MARK: Limits
 
-    /// Search shows the meaning card for 2 to 6 words that don't end like a sentence.
+    /// Phrase mode (2 to 6 words, not ending in . ? !) shows the meaning card;
+    /// sentence mode (7+ words, or . ? ! at the end) doesn't.
     static func wantsMeaningCard(_ text: String) -> Bool {
         let count = PhraseQuery.words(text).count
-        guard (2...maxPhraseWords).contains(count),
-              let last = text.trimmingCharacters(in: .whitespacesAndNewlines).last else { return false }
-        return !".?!".contains(last)
+        return count >= 2 && !PhraseQuery.looksLikeSentence(text, wordCount: count)
     }
 
     /// Over 40 words or 300 characters: "Try a shorter sentence."
@@ -78,8 +78,41 @@ nonisolated enum ExplainRules {
 
     private static func groundingLines(_ grounding: [GroundingWord]) -> [String] {
         guard !grounding.isEmpty else { return [] }
-        return ["Word meanings from the dictionary (for help only):"]
-            + grounding.prefix(maxGroundingWords).map { "- \($0.word): \($0.meaning)" }
+        return ["Word meanings from the dictionary (pick the one that fits):"]
+            + grounding.prefix(maxGroundingWords).flatMap { word in
+                word.meanings.map { "- \(word.word): \($0)" }
+            }
+    }
+
+    // MARK: Grounding
+
+    /// Senses sent per word when none has an example with the phrase.
+    static let maxGroundingSenses = 3
+    static let maxGlossCharacters = 140
+
+    /// The senses to send for one word: only the sense with an example that
+    /// contains the phrase (in any form), if there is one; otherwise the first
+    /// three (Simple English senses come first in the dictionary), as short glosses.
+    static func groundingMeanings(senses: [Sense], phrase: String,
+                                  extraForms: [String: Set<String>] = [:]) -> [String] {
+        if let fit = senses.first(where: { sense in
+            sense.examples.contains { sentence($0, contains: phrase, extraForms: extraForms) }
+        }) {
+            return [shortGloss(fit.definition)]
+        }
+        return senses.prefix(maxGroundingSenses).map { shortGloss($0.definition) }
+    }
+
+    /// The first sentence of a definition, at most 140 characters (cut at a word).
+    static func shortGloss(_ definition: String) -> String {
+        var text = definition.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let end = text.range(of: ". ") {
+            text = String(text[..<end.lowerBound]) + "."
+        }
+        guard text.count > maxGlossCharacters else { return text }
+        let cut = text.prefix(maxGlossCharacters)
+        let atWord = cut.lastIndex(of: " ").map { cut[..<$0] } ?? cut
+        return atWord.trimmingCharacters(in: .punctuationCharacters.union(.whitespaces)) + "…"
     }
 
     /// The second try, in the same session, when the first answer failed a check.

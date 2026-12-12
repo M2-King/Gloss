@@ -121,3 +121,61 @@ struct LimitTests {
         #expect(ExplainRules.isTooLong(sentence: String(repeating: "a", count: 301)))
     }
 }
+
+/// Grounding: the sense whose example has the phrase, else the first three senses.
+struct GroundingTests {
+    /// "shower" as in gloss.sqlite: the rain sense is the second one.
+    let shower = [
+        Sense(id: 0, pos: "noun", definition: "A shower is a place with water spraying down to clean something.",
+              examples: ["I got up, went to the toilet, and jumped in the shower."], domain: nil, register: nil),
+        Sense(id: 1, pos: "noun", definition: "A shower is a light rain.",
+              examples: ["Today, it will be cloudy with occasional showers."], domain: nil, register: nil),
+        Sense(id: 2, pos: "verb", definition: "If you shower, you spray water on your body to clean yourself.",
+              examples: ["After his workout, he showered quickly and then got dressed."], domain: nil, register: nil),
+    ]
+
+    @Test func occasionalShowersGivesShowerTheRainSense() {
+        #expect(ExplainRules.groundingMeanings(senses: shower, phrase: "occasional showers")
+                == ["A shower is a light rain."])
+    }
+
+    @Test func noExampleWithThePhraseGivesTheFirstThree() {
+        let fence = [
+            Sense(id: 0, pos: "noun", definition: "A fence is like a thin wall that is not part of a building. It stops people.",
+                  examples: ["We put up a tall fence around the yard."], domain: nil, register: nil),
+            Sense(id: 1, pos: "noun", definition: "A fence is a person who buys things from people who stole them.",
+                  examples: [], domain: nil, register: nil),
+            Sense(id: 2, pos: "verb", definition: "When someone fences a piece of land, they put up a fence around it.",
+                  examples: [], domain: nil, register: nil),
+            Sense(id: 3, pos: "verb", definition: "When someone fences, they fight with swords as a sport.",
+                  examples: [], domain: nil, register: nil),
+        ]
+        let meanings = ExplainRules.groundingMeanings(senses: fence, phrase: "on the fence")
+        #expect(meanings.count == 3)
+        // Short glosses: the first sentence only.
+        #expect(meanings.first == "A fence is like a thin wall that is not part of a building.")
+    }
+
+    @Test func longGlossesAreCut() {
+        let gloss = ExplainRules.shortGloss(String(repeating: "word ", count: 60))
+        #expect(gloss.count <= ExplainRules.maxGlossCharacters + 1)
+        #expect(gloss.hasSuffix("…"))
+    }
+}
+
+/// Phrase mode vs sentence mode: 7+ words or . ? ! at the end is a sentence.
+struct PhraseOrSentenceTests {
+    @Test func upToSixWordsIsAPhrase() {
+        #expect(!PhraseQuery.looksLikeSentence("once in a blue moon", wordCount: 5))
+        #expect(!PhraseQuery.looksLikeSentence("let the cat out of bag", wordCount: 6))
+        #expect(ExplainRules.wantsMeaningCard("let the cat out of bag"))
+    }
+
+    @Test func sevenWordsOrEndPunctuationIsASentence() {
+        #expect(PhraseQuery.looksLikeSentence("let the cat out of the bag", wordCount: 7))
+        #expect(PhraseQuery.looksLikeSentence("We ran out of milk.", wordCount: 5))
+        #expect(PhraseQuery.looksLikeSentence("Is it raining?", wordCount: 3))
+        #expect(!ExplainRules.wantsMeaningCard("let the cat out of the bag"))
+        #expect(!ExplainRules.wantsMeaningCard("We ran out of milk."))
+    }
+}

@@ -53,7 +53,10 @@ page lays them out; `--search ephem` runs the app's prefix query and times it, a
 * Everything from Simple English Wiktionary except given names and surnames.
 * en.wiktionary words with Zipf ≥ 2.0. wordfreq estimates phrases and hyphenated words
   from their parts, which overrates them, so those also lose half a point per extra word
-  and need some Wiktionary translations (a sign people really use them). Words that are
+  and need some Wiktionary translations (a sign people really use them); phrases also need
+  Zipf ≥ 3.0. Idioms (a phrase with a sense tagged "idiomatic", e.g. "kick the bucket")
+  skip both Zipf limits, because an estimate from the words says nothing about an idiom;
+  they need only the translations (`--min-trans-phrase`, 4). Words that are
   only an inflected form of a more common word (ran → run) become search forms, not
   headwords.
 * Obsolete, archaic, misspelt and non-standard senses are dropped; Simple English senses

@@ -47,17 +47,28 @@ replaced it (`Gloss/Explain`, design files in `design/phrase/`):
   shows the "Phrases" group with the sentence.
 - The IPA of this run is pre-release `test-3`.
 
-## Known points to raise with the user
+## Round 2 (user's answers to test-3 review), pushed after run 48958784235
 
-- Grounding sends `shower`'s first sense ("a place with water spraying down"), not the rain
-  sense, because the spec says "first Simple English sense". The rain sense is sense 2, and
-  it is the one whose example contains "occasional showers"; picking the sense whose
-  example contains the phrase would fix this (ask first).
-- 5–6 word phrases get the card and, per the earlier rule (5+ words = sentence), "Hard
-  words in this sentence" below it.
+- Grounding: per word, only the sense whose example contains the phrase (any form), else
+  the first 3 senses as short glosses (first sentence, ≤140 chars). Prompt line is now
+  "Word meanings from the dictionary (pick the one that fits):". `promptVersion` p2, so
+  answers cached under the old prompt are not reused. Unit test: occasional showers →
+  shower's rain sense.
+- Dictionary card: "Full entry ›" opens the word page; that phrase is left out of the
+  Phrases list (other phrases stay).
+- Phrase vs sentence: 7+ words or a final . ? ! = sentence mode (no card, "Hard words in
+  this sentence"); anything else of 2+ words = phrase mode (card, "Word by word").
+  `PhraseQuery.looksLikeSentence` and tools/show_entry.py both use 7 now.
+- Idioms: `MIN_PHRASE_ZIPF` (3.0, and the 2.0 floor in load_en) dropped them; wordfreq's
+  estimate from the words means nothing for idioms. Phrases with a sense tagged
+  "idiomatic" now skip both Zipf limits and need only ≥4 translations. Local build
+  `build/gloss-idioms.sqlite`: 61,662 entries (+1,155), 46.2 MB. `build/gloss.sqlite` is
+  still data-v1. NOT uploaded: wait for the user's OK, then copy it over
+  build/gloss.sqlite, `gh release upload data-v1 build/gloss.sqlite --clobber`, and
+  regenerate the sample.
 
 ## Next steps
 
-1. Wait for the user's iPad answers (their test list, via "Copy last answers") and decide
-   on wording, sampling (greedy now; temperature 0.2 is the fallback) and the grounding sense.
-2. Tag `v0.1.0` only when the user says so; remove `GLOSS_TEST_TOOLS` first.
+1. The user is testing test-3 and will send real answers ("Copy last answers").
+2. Don't make test-4 until the user asks. Don't re-upload data-v1 until the user says OK.
+3. Tag `v0.1.0` only when the user says so; remove `GLOSS_TEST_TOOLS` first.
