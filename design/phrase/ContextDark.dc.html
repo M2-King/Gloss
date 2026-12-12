@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Gloss · Explain in a sentence, dark</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}a:hover{color:inherit}
+textarea::placeholder{color:#8B8E9C}
+@keyframes breathe{0%,100%{opacity:.7}50%{opacity:1}}
+.breathe{animation:breathe 4.5s ease-in-out infinite}
+@media (prefers-reduced-motion:reduce){.breathe{animation:none}}
+</style>
+</helmet>
+<div style="width:402px;height:874px;box-sizing:border-box;background:#07080B;font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text','Inter',system-ui,sans-serif;color:#F2F3F7;position:relative;isolation:isolate;overflow:hidden;padding:62px 20px 0;display:flex;flex-direction:column">
+  <div aria-hidden="true" class="breathe" style="position:absolute;z-index:-1;left:-140px;right:-140px;top:-330px;height:620px;border-radius:50%;background:radial-gradient(closest-side,{{ glow }},rgba(7,8,11,0))"></div>
+
+  <div style="display:flex;align-items:center;justify-content:space-between">
+    <a href="PhraseDark.dc.html" aria-label="Back" style="width:44px;height:44px;border-radius:22px;background:#12131A;box-shadow:inset 0 0 0 1px rgba(255,255,255,0.10);display:flex;align-items:center;justify-content:center">
+      <svg aria-hidden="true" width="10" height="17" viewBox="0 0 10 17" fill="none" stroke="#F2F3F7" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M8 1.5L1.8 8.5 8 15.5"></path></svg>
+    </a>
+    <span style="height:32px;padding:0 14px;border-radius:999px;background:{{ soft }};box-shadow:inset 0 0 0 1px {{ line }};color:#F2F3F7;font-size:15px;font-weight:600;display:flex;align-items:center">occasional showers</span>
+  </div>
+
+  <h1 style="margin:14px 0 0;font-size:34px;line-height:41px;font-weight:700;letter-spacing:-0.02em">In a sentence</h1>
+
+  <label for="sentence-dark" style="margin-top:16px;font-size:15px;line-height:20px;font-weight:600;color:#8B8E9C">Your sentence</label>
+  <div style="margin-top:8px;padding:14px 14px 12px 16px;border-radius:22px;background:#12131A;box-shadow:inset 0 0 0 1px rgba(255,255,255,0.07);display:flex;flex-direction:column;gap:8px">
+    <textarea id="sentence-dark" rows="2" value="{{ s }}" onChange="{{ onS }}" placeholder="Paste or type the sentence where you saw it" style="border:0;outline:0;resize:none;background:transparent;font:inherit;font-size:17px;line-height:24px;color:#F2F3F7;padding:0;height:48px;caret-color:{{ accent }}">{{ s }}</textarea>
+    <div style="display:flex;align-items:center;justify-content:flex-end;gap:8px">
+      <button onClick="{{ clear }}" style="height:36px;padding:0 14px;border:0;border-radius:999px;background:rgba(255,255,255,0.06);box-shadow:inset 0 0 0 1px rgba(255,255,255,0.12);color:#F2F3F7;font:inherit;font-size:15px;font-weight:600;cursor:pointer">Clear</button>
+      <button onClick="{{ explain }}" style="height:36px;padding:0 16px;border:0;border-radius:999px;background:{{ accent }};color:#07080B;box-shadow:0 0 18px {{ glow }};font:inherit;font-size:15px;font-weight:600;cursor:pointer">Explain</button>
+    </div>
+  </div>
+
+  <sc-if value="{{ hasCheck }}" hint-placeholder-val="{{ false }}">
+    <p style="margin:10px 2px 0;font-size:14px;line-height:19px;color:#8B8E9C">“occasional showers” is not in this sentence. Gloss will still try, but check the result.</p>
+  </sc-if>
+
+  <section aria-label="Meaning in this sentence" style="margin-top:20px;position:relative;box-sizing:border-box;padding:20px 22px 20px;border-radius:28px;background:#12131A;box-shadow:inset 0 0 0 1px {{ line }},0 16px 40px rgba(0,0,0,0.45);display:flex;flex-direction:column;overflow:hidden">
+    <div aria-hidden="true" style="position:absolute;right:-90px;top:-100px;width:260px;height:260px;border-radius:50%;background:radial-gradient(closest-side,{{ glow }},rgba(18,19,26,0))"></div>
+    <span style="position:relative;font-size:12px;line-height:16px;font-weight:700;letter-spacing:0.08em;color:{{ accent }}">IN THIS SENTENCE</span>
+    <p style="position:relative;margin:10px 0 0;font-size:19px;line-height:26px;font-weight:600;letter-spacing:-0.01em;color:#FFFFFF">This afternoon there will be short periods of rain, but not all the time.</p>
+    <div aria-hidden="true" style="position:relative;margin:16px 0;height:1px;background:rgba(255,255,255,0.08)"></div>
+    <span style="position:relative;font-size:12px;line-height:16px;font-weight:700;letter-spacing:0.08em;color:{{ accent }}">SAID MORE SIMPLY</span>
+    <p style="position:relative;margin:8px 0 0;font-size:17px;line-height:24px;color:#F2F3F7">It will rain a little, now and then, this afternoon.</p>
+    <p style="position:relative;margin:14px 0 0;font-size:13px;line-height:18px;color:#8B8E9C">Apple Intelligence, on this iPhone · can be wrong</p>
+  </section>
+
+  <span style="margin-top:20px;font-size:15px;line-height:20px;font-weight:600;color:#8B8E9C">The words</span>
+  <div style="margin-top:8px;display:flex;gap:8px">
+    <a href="EntryDark.dc.html" style="height:44px;padding:0 16px;border-radius:999px;background:#12131A;box-shadow:inset 0 0 0 1px rgba(255,255,255,0.10);font-size:15px;font-weight:600;display:flex;align-items:center;gap:6px">occasional <span style="font-weight:500;color:#8B8E9C">adj</span></a>
+    <a href="EntryDark.dc.html" style="height:44px;padding:0 16px;border-radius:999px;background:#12131A;box-shadow:inset 0 0 0 1px rgba(255,255,255,0.10);font-size:15px;font-weight:600;display:flex;align-items:center;gap:6px">shower <span style="font-weight:500;color:#8B8E9C">noun</span></a>
+  </div>
+
+  <div style="position:absolute;left:20px;right:20px;bottom:28px">
+    <button onClick="{{ toggle }}" style="width:100%;height:52px;border:0;border-radius:999px;background:rgba(30,31,40,0.78);backdrop-filter:blur(24px) saturate(180%);-webkit-backdrop-filter:blur(24px) saturate(180%);box-shadow:inset 0 1px 0 rgba(255,255,255,0.10),inset 0 0 0 1px rgba(255,255,255,0.12),0 12px 30px rgba(0,0,0,0.5);color:#F2F3F7;font:inherit;font-size:17px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:10px;cursor:pointer">
+      <svg aria-hidden="true" width="16" height="18" viewBox="0 0 24 24" fill="{{ saveFill }}" stroke="{{ accent }}" stroke-width="2.2" stroke-linejoin="round"><path d="M6.5 3.5h11v17l-5.5-4-5.5 4z"></path></svg>
+      {{ saveLabel }}
+    </button>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#8B7CFF","options":["#8B7CFF","#5EEAD4","#FF9F6B","#7CB6FF"]},"$preview":{"width":402,"height":874}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const raw = this.props.accent ?? '#8B7CFF';
+    const accent = /^#[0-9a-fA-F]{6}$/.test(raw) ? raw : '#8B7CFF';
+    const n = parseInt(accent.slice(1), 16);
+    const rgba = (a) => 'rgba(' + (n >> 16) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')';
+    const st = this.state || {};
+    const s = typeof st.s === 'string' ? st.s : 'Expect occasional showers this afternoon.';
+    const saved = !!st.saved;
+    const checked = !!st.checked;
+    return {
+      accent,
+      glow: rgba(0.28),
+      soft: rgba(0.14),
+      line: rgba(0.4),
+      s,
+      onS: (e) => this.setState({ s: e.target.value, checked: false }),
+      clear: () => this.setState({ s: '', checked: false }),
+      explain: () => this.setState({ checked: true }),
+      hasCheck: checked && !s.toLowerCase().includes('occasional shower'),
+      saveFill: saved ? accent : 'none',
+      saveLabel: saved ? 'Saved to Word Book' : 'Save to Word Book',
+      toggle: () => this.setState({ saved: !saved })
+    };
+  }
+}
+</script>
+</body>
+</html>

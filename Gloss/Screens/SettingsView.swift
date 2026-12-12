@@ -62,8 +62,9 @@ struct SettingsView: View {
 
 struct AboutView: View {
     @Environment(\.dictionary) private var dictionary
-    #if EXPLAIN_SPIKE
-    @State private var showsSpike = false
+    #if GLOSS_TEST_TOOLS
+    @Environment(ExplainService.self) private var explain
+    @State private var copied = false
     #endif
 
     private var appVersion: String {
@@ -76,7 +77,7 @@ struct AboutView: View {
     var body: some View {
         Form {
             Section {
-                versionRow
+                LabeledContent("Version", value: appVersion)
                 LabeledContent("Dictionary", value: dictionary.meta("version") ?? "?")
                 LabeledContent("Words", value: (dictionary.meta("entries").flatMap(Int.init) ?? 0)
                     .formatted(.number.locale(Locale(identifier: "en_US"))))
@@ -95,6 +96,10 @@ struct AboutView: View {
                 LicenceRow(name: "GRDB.swift", detail: "database library", licence: "MIT")
             }
 
+            #if GLOSS_TEST_TOOLS
+            testTools
+            #endif
+
             Section {
                 Text("The word list is shared under the Creative Commons Attribution-ShareAlike 4.0 licence. You may copy and adapt it if you give credit and share your changes under the same licence.")
                     .font(.footnote)
@@ -103,22 +108,29 @@ struct AboutView: View {
         }
         .navigationTitle("About & licences")
         .navigationBarTitleDisplayMode(.inline)
-        #if EXPLAIN_SPIKE
-        .navigationDestination(isPresented: $showsSpike) { ExplainSpikeView() }
-        #endif
     }
 
-    /// Spike builds: a long press on Version opens the hidden "Explain in context" test.
-    @ViewBuilder
-    private var versionRow: some View {
-        #if EXPLAIN_SPIKE
-        LabeledContent("Version", value: appVersion)
-            .contentShape(Rectangle())
-            .onLongPressGesture(minimumDuration: 1.5) { showsSpike = true }
-        #else
-        LabeledContent("Version", value: appVersion)
-        #endif
+    #if GLOSS_TEST_TOOLS
+    /// Test builds only (flag GLOSS_TEST_TOOLS in project.yml, removed before
+    /// v0.1.0): copies Apple Intelligence's recent answers to paste back.
+    private var testTools: some View {
+        Section {
+            LabeledContent("Apple Intelligence", value: explain.availabilityText)
+            Button(copied ? "Copied" : "Copy last answers (\(explain.log.count))") {
+                UIPasteboard.general.string = explain.copyText
+                copied = true
+                Task {
+                    try? await Task.sleep(for: .seconds(2))
+                    copied = false
+                }
+            }
+        } header: {
+            Text("Test build")
+        } footer: {
+            Text("Copies the phrase meanings written since Gloss started, with the prompts and checks. Only in test builds.")
+        }
     }
+    #endif
 }
 
 private struct LicenceRow: View {

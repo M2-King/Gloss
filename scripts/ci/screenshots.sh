@@ -12,7 +12,8 @@
 # With an .xctestrun file, the UI test GlossUITests/TabBarDragTests also runs on
 # each device: it long-presses Today, slides halfway to Saved and holds, and the
 # script captures the lens during the hold. Then it checks that dragging all
-# the way to Saved switches tabs.
+# the way to Saved switches tabs. The unit tests (GlossTests) run on the iPhone;
+# if they fail, the script still captures everything, then exits with an error.
 set -uo pipefail
 APP="$1"
 OUT="$2"
@@ -26,6 +27,7 @@ rm -rf "$OUT" "$RESULTS"
 mkdir -p "$OUT/logs" "$RESULTS"
 NOT_READY=()
 DRAG_RESULTS=()
+UNIT_RESULT="not run"
 WAITED=0
 LANDSCAPE=0
 touch "$RESULTS/.start"
@@ -229,6 +231,29 @@ audit_test() {  # $1 = udid
   [ "$rc" -eq 0 ] && rm -rf "$RESULTS/audit.xcresult"
 }
 
+# Unit tests (GlossTests, Swift Testing); the result list is saved as unit-tests.txt.
+unit_tests() {  # $1 = udid
+  local udid="$1"
+  if [ -z "$XCTESTRUN" ]; then
+    return
+  fi
+  log "unit tests"
+  if with_timeout 300 xcodebuild test-without-building -xctestrun "$XCTESTRUN" -destination "id=$udid" \
+      -only-testing:GlossTests -parallel-testing-enabled NO \
+      -resultBundlePath "$RESULTS/unit-tests.xcresult" > "$OUT/logs/unit-tests.log" 2>&1; then
+    UNIT_RESULT="passed"
+    rm -rf "$RESULTS/unit-tests.xcresult"
+  else
+    UNIT_RESULT="FAILED"
+    echo "::error::unit tests failed"
+  fi
+  # Swift Testing's lines: "Test x() passed", "Test x() recorded an issue", "Test run with …".
+  grep -E "Test .*(passed|failed|recorded an issue)|Test run with|Expectation failed|error:" \
+    "$OUT/logs/unit-tests.log" | tail -80 > "$OUT/unit-tests.txt"
+  log "  unit tests: $UNIT_RESULT"
+  tail -5 "$OUT/unit-tests.txt"
+}
+
 capture() {  # $1 = file prefix, $2 = udid
   local prefix="$1" udid="$2"
   log "$prefix: booting $udid"
@@ -251,14 +276,15 @@ capture() {  # $1 = file prefix, $2 = udid
     # Largest text: every screen on both devices.
     shoot "$udid" "$prefix-$screen-largetext" -screen "$screen" -appearance light -largeText
   done
-  # Phrase search: two or more words show phrases, examples and word by word.
+  # Phrase search with the meaning card. The simulator has no Apple Intelligence
+  # model: -fmMock gives fixed answers, -fmUnavailable the fallback line, and
+  # "break the ice" (a dictionary entry) the dictionary card with no model.
   for appearance in light dark; do
-    shoot "$udid" "$prefix-phrase-$appearance" -screen search -query "occasional showers" -appearance "$appearance"
+    shoot "$udid" "$prefix-phrase-ai-$appearance" -screen search -query "occasional showers" -appearance "$appearance" -fmMock
+    shoot "$udid" "$prefix-context-$appearance" -screen context -appearance "$appearance" -fmMock
+    shoot "$udid" "$prefix-phrase-off-$appearance" -screen search -query "occasional showers" -appearance "$appearance" -fmUnavailable
+    shoot "$udid" "$prefix-phrase-dict-$appearance" -screen search -query "break the ice" -appearance "$appearance"
   done
-  if [ "$prefix" = "iphone" ]; then
-    # Explain-in-context spike: what FoundationModels' availability returns on the simulator.
-    shoot "$udid" "iphone-explain-spike" -screen explain -appearance light
-  fi
   if [ "$prefix" = "ipad" ]; then
     # Gloss's own iPad tab bar: -dragDemo freezes the lens halfway between Today and Saved.
     for appearance in light dark; do
@@ -279,6 +305,7 @@ capture() {  # $1 = file prefix, $2 = udid
     # its "drag demo" capture comes from the live drag test.
     drag_test iphone "$udid" iphone-dragdemo light dark
     audit_test "$udid"
+    unit_tests "$udid"
   fi
   xcrun simctl shutdown "$udid" || true
 }
@@ -293,9 +320,10 @@ capture ipad "$IPAD"
 {
   echo "Captures: $(ls "$OUT"/*.png 2>/dev/null | wc -l | tr -d ' ')"
   echo "Not ready (captured without the marker): ${NOT_READY[*]:-none}"
+  echo "Unit tests: $UNIT_RESULT"
   echo "Drag test:"
   for line in "${DRAG_RESULTS[@]:-}"; do echo "  $line"; done
 } | tee "$OUT/summary.txt"
 
 count=$(ls "$OUT"/*.png 2>/dev/null | wc -l)
-[ "$count" -gt 0 ]
+[ "$count" -gt 0 ] && [ "$UNIT_RESULT" != "FAILED" ]

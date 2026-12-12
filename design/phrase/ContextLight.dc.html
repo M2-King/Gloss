@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Gloss · Explain in a sentence</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}a:hover{color:inherit}
+textarea::placeholder{color:#6C6C70}
+</style>
+</helmet>
+<div style="width:402px;height:874px;box-sizing:border-box;background:#FFFFFF;font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text','Inter',system-ui,sans-serif;color:#1D1D1F;position:relative;overflow:hidden;padding:62px 20px 0;display:flex;flex-direction:column">
+
+  <div style="display:flex;align-items:center;justify-content:space-between">
+    <a href="PhraseLight.dc.html" aria-label="Back" style="width:44px;height:44px;border-radius:22px;background:#F5F5F7;display:flex;align-items:center;justify-content:center">
+      <svg aria-hidden="true" width="10" height="17" viewBox="0 0 10 17" fill="none" stroke="#1D1D1F" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M8 1.5L1.8 8.5 8 15.5"></path></svg>
+    </a>
+    <span style="height:32px;padding:0 14px;border-radius:999px;box-shadow:inset 0 0 0 1.5px #1D1D1F;font-size:15px;font-weight:600;display:flex;align-items:center">occasional showers</span>
+  </div>
+
+  <h1 style="margin:14px 0 0;font-size:34px;line-height:41px;font-weight:700;letter-spacing:-0.02em">In a sentence</h1>
+
+  <label for="sentence-light" style="margin-top:16px;font-size:15px;line-height:20px;font-weight:600;color:#6C6C70">Your sentence</label>
+  <div style="margin-top:8px;padding:14px 14px 12px 16px;border-radius:22px;background:#F5F5F7;display:flex;flex-direction:column;gap:8px">
+    <textarea id="sentence-light" rows="2" value="{{ s }}" onChange="{{ onS }}" placeholder="Paste or type the sentence where you saw it" style="border:0;outline:0;resize:none;background:transparent;font:inherit;font-size:17px;line-height:24px;color:#1D1D1F;padding:0;height:48px;caret-color:#000000">{{ s }}</textarea>
+    <div style="display:flex;align-items:center;justify-content:flex-end;gap:8px">
+      <button onClick="{{ clear }}" style="height:36px;padding:0 14px;border:0;border-radius:999px;background:#E3E3E8;color:#1D1D1F;font:inherit;font-size:15px;font-weight:600;cursor:pointer">Clear</button>
+      <button onClick="{{ explain }}" style="height:36px;padding:0 16px;border:0;border-radius:999px;background:#000000;color:#FFFFFF;font:inherit;font-size:15px;font-weight:600;cursor:pointer">Explain</button>
+    </div>
+  </div>
+
+  <sc-if value="{{ hasCheck }}" hint-placeholder-val="{{ false }}">
+    <p style="margin:10px 2px 0;font-size:14px;line-height:19px;color:#6C6C70">“occasional showers” is not in this sentence. Gloss will still try, but check the result.</p>
+  </sc-if>
+
+  <section aria-label="Meaning in this sentence" style="margin-top:20px;position:relative;box-sizing:border-box;padding:20px 22px 20px;border-radius:28px;background:#000000;color:#FFFFFF;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 14px 32px rgba(0,0,0,0.2)">
+    <svg aria-hidden="true" width="220" height="220" viewBox="0 0 220 220" style="position:absolute;right:-80px;top:-80px">
+      <circle cx="110" cy="110" r="36" fill="none" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="2"></circle>
+      <circle cx="110" cy="110" r="66" fill="none" stroke="#FFFFFF" stroke-opacity="0.11" stroke-width="2"></circle>
+      <circle cx="110" cy="110" r="98" fill="none" stroke="#FFFFFF" stroke-opacity="0.07" stroke-width="2"></circle>
+    </svg>
+    <span style="position:relative;font-size:12px;line-height:16px;font-weight:700;letter-spacing:0.08em;color:rgba(255,255,255,0.88)">IN THIS SENTENCE</span>
+    <p style="position:relative;margin:10px 0 0;font-size:19px;line-height:26px;font-weight:600;letter-spacing:-0.01em">This afternoon there will be short periods of rain, but not all the time.</p>
+    <div aria-hidden="true" style="position:relative;margin:16px 0;height:1px;background:rgba(255,255,255,0.18)"></div>
+    <span style="position:relative;font-size:12px;line-height:16px;font-weight:700;letter-spacing:0.08em;color:rgba(255,255,255,0.88)">SAID MORE SIMPLY</span>
+    <p style="position:relative;margin:8px 0 0;font-size:17px;line-height:24px">It will rain a little, now and then, this afternoon.</p>
+    <p style="position:relative;margin:14px 0 0;font-size:13px;line-height:18px;color:rgba(255,255,255,0.75)">Apple Intelligence, on this iPhone · can be wrong</p>
+  </section>
+
+  <span style="margin-top:20px;font-size:15px;line-height:20px;font-weight:600;color:#6C6C70">The words</span>
+  <div style="margin-top:8px;display:flex;gap:8px">
+    <a href="Entry.dc.html" style="height:44px;padding:0 16px;border-radius:999px;background:#F5F5F7;font-size:15px;font-weight:600;display:flex;align-items:center;gap:6px">occasional <span style="font-weight:500;color:#6C6C70">adj</span></a>
+    <a href="Entry.dc.html" style="height:44px;padding:0 16px;border-radius:999px;background:#F5F5F7;font-size:15px;font-weight:600;display:flex;align-items:center;gap:6px">shower <span style="font-weight:500;color:#6C6C70">noun</span></a>
+  </div>
+
+  <div style="position:absolute;left:20px;right:20px;bottom:28px">
+    <button onClick="{{ toggle }}" style="width:100%;height:52px;border:0;border-radius:999px;background:rgba(255,255,255,0.78);backdrop-filter:blur(24px) saturate(180%);-webkit-backdrop-filter:blur(24px) saturate(180%);box-shadow:inset 0 0 0 1px rgba(255,255,255,0.95),0 0 0 0.5px rgba(0,0,0,0.16),0 10px 30px rgba(0,0,0,0.12);color:#1D1D1F;font:inherit;font-size:17px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:10px;cursor:pointer">
+      <svg aria-hidden="true" width="16" height="18" viewBox="0 0 24 24" fill="{{ saveFill }}" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M6.5 3.5h11v17l-5.5-4-5.5 4z"></path></svg>
+      {{ saveLabel }}
+    </button>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":402,"height":874}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const st = this.state || {};
+    const s = typeof st.s === 'string' ? st.s : 'Expect occasional showers this afternoon.';
+    const saved = !!st.saved;
+    const checked = !!st.checked;
+    return {
+      s,
+      onS: (e) => this.setState({ s: e.target.value, checked: false }),
+      clear: () => this.setState({ s: '', checked: false }),
+      explain: () => this.setState({ checked: true }),
+      hasCheck: checked && !s.toLowerCase().includes('occasional shower'),
+      saveFill: saved ? 'currentColor' : 'none',
+      saveLabel: saved ? 'Saved to Word Book' : 'Save to Word Book',
+      toggle: () => this.setState({ saved: !saved })
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -51,6 +51,11 @@ sheet([["ipad-today-largetext", "ipad-search-largetext", "ipad-word-largetext"],
        ["ipad-saved-largetext", "ipad-review-largetext"]], 560, "ipad-largetext.png")
 sheet([["ipad-word-portrait-light", "ipad-word-portrait-dark"]], 900, "ipad-word-portrait.png")
 sheet([["ipad-dragdemo-light", "ipad-dragdemo-dark"], ["ipad-draglive-light"]], 560, "ipad-dragdemo.png")
-# Phrase search ("occasional showers") and the Explain spike.
-sheet([["iphone-phrase-light", "iphone-phrase-dark", "iphone-explain-spike"]], 1100, "iphone-phrase.png")
-sheet([["ipad-phrase-light", "ipad-phrase-dark"]], 560, "ipad-phrase.png")
+# Phrase meanings: the card (mocked model), "In a sentence", the fallback line
+# and the dictionary card ("break the ice"); light then dark.
+for prefix, height in (("iphone", 1100), ("ipad", 560)):
+    for a in ("light", "dark"):
+        sheet([[f"{prefix}-phrase-ai-{a}", f"{prefix}-context-{a}"],
+               [f"{prefix}-phrase-off-{a}", f"{prefix}-phrase-dict-{a}"]] if prefix == "ipad" else
+              [[f"{prefix}-phrase-ai-{a}", f"{prefix}-context-{a}", f"{prefix}-phrase-off-{a}",
+                f"{prefix}-phrase-dict-{a}"]], height, f"{prefix}-phrase-{a}.png")

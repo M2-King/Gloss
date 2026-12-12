@@ -26,6 +26,15 @@ enum SampleSeed {
             }
             context.insert(item)
         }
+        // A phrase saved from "In a sentence" (the Saved screen shows it with its
+        // sentence). Not on Search and "In a sentence", whose captures show "Save".
+        let screen = LaunchOptions.current.screen
+        if screen != .search && screen != .context {
+            context.insert(SavedPhrase(phrase: LaunchOptions.samplePhrase, meaning: ExplainRules.Mock.meaning,
+                                       sentence: LaunchOptions.sampleSentence,
+                                       inThisSentence: ExplainRules.Mock.inThisSentence,
+                                       simpler: ExplainRules.Mock.simpler, added: now))
+        }
         for (i, word) in ["serendipity", "meticulous", "ubiquitous", "resilient"].enumerated() {
             context.insert(HistoryItem(word: word, viewed: now.addingTimeInterval(Double(-i) * 600)))
         }

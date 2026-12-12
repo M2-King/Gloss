@@ -11,6 +11,12 @@ nonisolated struct PhraseResults: Equatable, Sendable {
     var examples: [ExampleHit] = []
     /// c. Each content word with its meaning (a sentence: only Less common and Rare words).
     var words: [EntrySummary] = []
+    /// The phrase headword that is the typed phrase itself ("break the ice", or
+    /// "broke the ice"). Search shows its definition in the meaning card.
+    var exact: EntrySummary?
+    /// The spellings searched for each word (showers: showers, shower, …), to
+    /// bold the phrase in the example sentences.
+    var spellings: [[String]] = []
 
     var isEmpty: Bool { phrases.isEmpty && examples.isEmpty && words.isEmpty }
 }
@@ -195,6 +201,7 @@ nonisolated extension DictionaryStore {
                 phraseIDs.append(match.id)
                 if phraseIDs.count == 8 { break }
             }
+            let exactID = matched.first(where: { isExact($0.term) })?.id
 
             // b. Example sentences with the phrase in any inflection, the phrase's own
             // entries and the words' base entries first, then the most frequent headwords.
@@ -239,34 +246,13 @@ nonisolated extension DictionaryStore {
             // frequent (as tap-to-look-up does). A sentence lists only the hard words.
             var wordIDs: [Int64] = []
             for word in words where !PhraseQuery.functionWords.contains(word) {
-                var best: (id: Int64, zipf: Double, band: Int)?
-                if let row = try Row.fetchOne(db, sql: """
-                    SELECT e.id, e.zipf, e.band FROM term t JOIN entry e ON e.id = t.entry_id
-                    WHERE t.kind = 0 AND t.term = ? ORDER BY e.id LIMIT 1
-                    """, arguments: [word]) {
-                    let id: Int64 = row["id"]
-                    let zipf: Double = row["zipf"]
-                    let band: Int = row["band"]
-                    best = (id, zipf, band)
-                }
-                for row in try Row.fetchAll(db, sql: """
-                    SELECT e.id, e.zipf, e.band FROM form f JOIN entry e ON e.id = f.entry_id
-                    WHERE f.form = ? ORDER BY e.id
-                    """, arguments: [word]) {
-                    let zipf: Double = row["zipf"]
-                    if zipf > (best?.zipf ?? -1) {
-                        let id: Int64 = row["id"]
-                        let band: Int = row["band"]
-                        best = (id, zipf, band)
-                    }
-                }
-                guard let chosen = best, !wordIDs.contains(chosen.id) else { continue }
+                guard let chosen = try Self.baseEntry(word, db: db), !wordIDs.contains(chosen.id) else { continue }
                 if isSentence && chosen.band == FrequencyBand.common.rawValue { continue }
                 wordIDs.append(chosen.id)
             }
 
             // Summaries for everything shown, in one query.
-            let allIDs = Set(phraseIDs + exampleRows.map { $0.entryID } + wordIDs)
+            let allIDs = Set(phraseIDs + exampleRows.map { $0.entryID } + wordIDs + (exactID.map { [$0] } ?? []))
             var byID: [Int64: EntrySummary] = [:]
             if !allIDs.isEmpty {
                 let rows = try Row.fetchAll(db, sql: """
@@ -284,8 +270,77 @@ nonisolated extension DictionaryStore {
                 examples: exampleRows.compactMap { row in
                     byID[row.entryID].map { ExampleHit(id: row.rowid, text: row.text, entry: $0) }
                 },
-                words: wordIDs.compactMap { byID[$0] }
+                words: wordIDs.compactMap { byID[$0] },
+                exact: exactID.flatMap { byID[$0] },
+                spellings: variants
             )
         }
+    }
+
+    /// The entry a typed word stands for: its headword, or the base word of a
+    /// form when that is more frequent (showers -> shower, ran -> run), as
+    /// tap-to-look-up does.
+    static func baseEntry(_ word: String, db: Database) throws -> (id: Int64, zipf: Double, band: Int)? {
+        var best: (id: Int64, zipf: Double, band: Int)?
+        if let row = try Row.fetchOne(db, sql: """
+            SELECT e.id, e.zipf, e.band FROM term t JOIN entry e ON e.id = t.entry_id
+            WHERE t.kind = 0 AND t.term = ? ORDER BY e.id LIMIT 1
+            """, arguments: [word]) {
+            let id: Int64 = row["id"]
+            let zipf: Double = row["zipf"]
+            let band: Int = row["band"]
+            best = (id, zipf, band)
+        }
+        for row in try Row.fetchAll(db, sql: """
+            SELECT e.id, e.zipf, e.band FROM form f JOIN entry e ON e.id = f.entry_id
+            WHERE f.form = ? ORDER BY e.id
+            """, arguments: [word]) {
+            let zipf: Double = row["zipf"]
+            if zipf > (best?.zipf ?? -1) {
+                let id: Int64 = row["id"]
+                let band: Int = row["band"]
+                best = (id, zipf, band)
+            }
+        }
+        return best
+    }
+
+    /// The dictionary's help for a whole-phrase meaning: the content words (for
+    /// chips), each one's first sense (grounding for the model) and every typed
+    /// word's forms (for the phrase-in-sentence check).
+    func phraseHelp(_ phrase: String) -> PhraseHelp {
+        let typed = PhraseQuery.words(phrase)
+        return (try? dbQueue.read { db -> PhraseHelp in
+            var help = PhraseHelp()
+            var contentIDs: [Int64] = []
+            for word in typed {
+                guard let base = try Self.baseEntry(word, db: db) else { continue }
+                var forms = try Set(String.fetchAll(db, sql: "SELECT form FROM form WHERE entry_id = ?",
+                                                    arguments: [base.id]).filter { !$0.contains(" ") })
+                if let head = try String.fetchOne(db, sql: "SELECT lower(word) FROM entry WHERE id = ?",
+                                                  arguments: [base.id]) {
+                    forms.insert(head)
+                }
+                help.forms[word] = forms
+                if !PhraseQuery.functionWords.contains(word), !contentIDs.contains(base.id),
+                   contentIDs.count < ExplainRules.maxGroundingWords {
+                    contentIDs.append(base.id)
+                }
+            }
+            for id in contentIDs {
+                guard let row = try Row.fetchOne(db, sql: "SELECT \(Self.summaryColumns) FROM entry WHERE id = ?",
+                                                 arguments: [id]) else { continue }
+                let summary = Self.summary(row)
+                help.words.append(summary)
+                // Simple English senses come first in the table, so the first sense is
+                // the first Simple English one when the word has any.
+                if let definition = try String.fetchOne(db, sql: """
+                    SELECT def FROM sense WHERE entry_id = ? ORDER BY ord LIMIT 1
+                    """, arguments: [id]) {
+                    help.grounding.append(GroundingWord(word: summary.word, meaning: definition))
+                }
+            }
+            return help
+        }) ?? PhraseHelp()
     }
 }

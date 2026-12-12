@@ -49,6 +49,53 @@ final class RecentSearch {
     }
 }
 
+/// A phrase in the Word Book that is not a dictionary entry ("occasional
+/// showers"), with Apple Intelligence's meaning and, when saved from
+/// "In a sentence", the sentence and both of its meanings. Not reviewed.
+@Model
+final class SavedPhrase {
+    @Attribute(.unique) var phrase: String
+    /// The whole-phrase meaning from the search card ("" when saved from a sentence only).
+    var meaning: String
+    /// "" when saved from the search card.
+    var sentence: String
+    var inThisSentence: String
+    var simpler: String
+    var added: Date
+
+    init(phrase: String, meaning: String = "", sentence: String = "", inThisSentence: String = "",
+         simpler: String = "", added: Date = .now) {
+        self.phrase = phrase
+        self.meaning = meaning
+        self.sentence = sentence
+        self.inThisSentence = inThisSentence
+        self.simpler = simpler
+        self.added = added
+    }
+}
+
+/// An answer from the on-device model, kept so the same lookup is instant and
+/// works offline the next time. Keyed by ExplainRules.cacheKey (phrase,
+/// sentence or empty, model version).
+@Model
+final class CachedExplanation {
+    @Attribute(.unique) var key: String
+    /// Phrase lookups.
+    var meaning: String
+    /// Sentence lookups.
+    var inThisSentence: String
+    var simpler: String
+    var created: Date
+
+    init(key: String, meaning: String = "", inThisSentence: String = "", simpler: String = "", created: Date = .now) {
+        self.key = key
+        self.meaning = meaning
+        self.inThisSentence = inThisSentence
+        self.simpler = simpler
+        self.created = created
+    }
+}
+
 /// Simple Leitner boxes with intervals of 1, 3, 7, 14 and 30 days.
 nonisolated enum Leitner {
     static let intervals = [1, 3, 7, 14, 30]
@@ -76,7 +123,8 @@ nonisolated enum Leitner {
 }
 
 enum UserStore {
-    static let schema = Schema([SavedWord.self, HistoryItem.self, RecentSearch.self])
+    static let schema = Schema([SavedWord.self, HistoryItem.self, RecentSearch.self,
+                                SavedPhrase.self, CachedExplanation.self])
 
     /// On-device store with no iCloud sync. The screenshot job gets an
     /// in-memory store filled with sample words instead.

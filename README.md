@@ -19,10 +19,13 @@ tool before installing.
 `scripts/ci/screenshots.sh` launches the Debug build on an iPhone 17 Pro and a 13-inch iPad Pro
 simulator with DEBUG-only launch arguments (Release builds ignore them):
 
-- `-screen today|search|word|saved|review` opens that screen with built-in sample data;
+- `-screen today|search|word|saved|review|context` opens that screen with built-in sample data
+  (`context` is "In a sentence" for "occasional showers");
 - `-query "occasional showers"` sets the search text (default "ephem");
 - `-appearance light|dark` and `-largeText` (the largest accessibility text size);
-- `-dragDemo` freezes the iPad tab bar's glass lens halfway between Today and Saved.
+- `-dragDemo` freezes the iPad tab bar's glass lens halfway between Today and Saved;
+- `-fmMock` gives fixed Apple Intelligence answers and `-fmUnavailable` acts as if Apple
+  Intelligence were off (the simulator has no model).
 
 Before each capture the script waits for the app to write `tmp/gloss-ready` in its data
 container, and it empties the output folder first. The iPad is turned to landscape (the
@@ -32,14 +35,22 @@ captured in portrait. The UI test
 script captures the lens mid-drag, and the test checks that letting go on Saved switches tabs.
 On the iPhone, `GlossUITests/AccessibilityAuditTests` runs Xcode's accessibility audit on every
 screen at the default and the largest text size and saves the findings as
-`accessibility-audit.txt` with the screenshots.
+`accessibility-audit.txt` with the screenshots. The unit tests (`GlossTests`, Swift Testing)
+also run on the iPhone and their results are saved as `unit-tests.txt`; the job fails if any fails.
 
-### Explain-in-context spike
+### Whole-phrase meanings (Apple Intelligence)
 
-`Gloss/Spike` is a hidden test of Apple's on-device model (FoundationModels): long-press
-**Version** in Settings › About & licences. It is compiled only with the `EXPLAIN_SPIKE` flag
-in `project.yml` (on for now, so it is in the test IPA) and will be removed or replaced once
-the real UI is decided. DEBUG builds can open it with `-screen explain`.
+Searching 2–6 words shows a meaning card on top (`Gloss/Explain`). A phrase that is a
+dictionary entry shows its definition and never calls the model. Otherwise Apple's on-device
+model (FoundationModels) writes one simple sentence, grounded in each word's first dictionary
+sense. "In a sentence" explains the phrase in the user's own sentence. Nothing leaves the
+device. Answers are checked (`ExplainRules`: length, numbers/days/months not in the input, the
+phrase itself) and retried once, then cached in SwiftData by phrase, sentence and model version.
+Without Apple Intelligence a grey line replaces the card and everything else works as before.
+Design files: `design/phrase/`.
+
+Test builds have a "Copy last answers" button in Settings › About (flag `GLOSS_TEST_TOOLS` in
+`project.yml`), to be removed before v0.1.0.
 
 ## Data licence
 

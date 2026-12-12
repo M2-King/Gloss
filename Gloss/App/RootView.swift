@@ -27,16 +27,16 @@ enum AppTab: String, Hashable {
 /// separate circle. iPhone uses the system tab bar. iPad gets the same
 /// iPhone-style bar, centred at the bottom (no sidebar, no top tab bar).
 struct RootView: View {
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(ExplainService.self) private var explain
+
     var body: some View {
-        #if EXPLAIN_SPIKE
-        if LaunchOptions.current.screen == .explain {
-            NavigationStack { ExplainSpikeView() }
-        } else {
-            tabs
-        }
-        #else
         tabs
-        #endif
+            // Apple Intelligence can be switched on or off in Settings while Gloss is
+            // in the background: check again when it comes back.
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .active { explain.refreshAvailability() }
+            }
     }
 
     @ViewBuilder
@@ -50,7 +50,7 @@ struct RootView: View {
 
     static var initialTab: AppTab {
         switch LaunchOptions.current.screen {
-        case .search: .search
+        case .search, .context: .search
         case .saved: .saved
         case .review: .review
         default: .today
@@ -58,7 +58,11 @@ struct RootView: View {
     }
 
     static var initialQuery: String {
-        LaunchOptions.current.screen == .search ? (LaunchOptions.current.query ?? LaunchOptions.sampleQuery) : ""
+        switch LaunchOptions.current.screen {
+        case .search: LaunchOptions.current.query ?? LaunchOptions.sampleQuery
+        case .context: LaunchOptions.current.query ?? LaunchOptions.samplePhrase
+        default: ""
+        }
     }
 }
 
@@ -201,6 +205,8 @@ struct ShortcutButton: View {
 enum Route: Hashable {
     case word(String)
     case history
+    /// "In a sentence" for a phrase (iPhone; iPad shows it as a sheet).
+    case context(phrase: String, sentence: String, explainOnAppear: Bool)
 }
 
 extension View {
@@ -209,6 +215,8 @@ extension View {
             switch route {
             case .word(let word): WordView(word: word)
             case .history: HistoryView()
+            case .context(let phrase, let sentence, let explainOnAppear):
+                InSentenceView(phrase: phrase, initialSentence: sentence, explainOnAppear: explainOnAppear)
             }
         }
     }

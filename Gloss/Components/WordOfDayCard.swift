@@ -10,6 +10,8 @@ struct HeroCardBackground: View {
     /// Corner the rings are placed from, and their offset from it (before scaling).
     var ringAlignment: Alignment = .topTrailing
     var ringOffset = CGSize(width: 70, height: -70)
+    /// The phrase cards show only the glow in dark mode, as in their design.
+    var ringsInNocturne = true
 
     @Environment(\.colorScheme) private var colorScheme
 
@@ -39,7 +41,7 @@ struct HeroCardBackground: View {
                                                  startRadius: 0, endRadius: 160 * ringScale))
                             .frame(width: 320 * ringScale, height: 320 * ringScale)
                     }
-                    ForEach(Self.rings, id: \.radius) { ring in
+                    ForEach(isNocturne && !ringsInNocturne ? [] : Self.rings, id: \.radius) { ring in
                         Circle()
                             .stroke(isNocturne ? Theme.violet.opacity(ring.nocturne) : Color.white.opacity(ring.light),
                                     lineWidth: isNocturne ? 1.6 : 2)

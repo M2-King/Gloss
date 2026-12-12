@@ -22,13 +22,16 @@ nonisolated enum Appearance: String, CaseIterable, Identifiable, Sendable {
 }
 
 /// DEBUG-only launch arguments for the CI screenshot job:
-/// `-screen today|search|word|saved|review|explain`, `-query "occasional showers"`
+/// `-screen today|search|word|saved|review|context`, `-query "occasional showers"`
 /// (the search text; default "ephem"), `-appearance light|dark`, `-largeText`,
-/// and `-dragDemo` (the iPad tab bar's lens frozen halfway between Today and Saved).
-/// They switch the app to built-in sample data. Release builds ignore them.
+/// `-dragDemo` (the iPad tab bar's lens frozen halfway between Today and Saved),
+/// `-fmMock` (fixed Apple Intelligence answers; the simulator has no model) and
+/// `-fmUnavailable` (as if Apple Intelligence were off). `-screen context` opens
+/// "In a sentence" for the sample phrase and sentence. They switch the app to
+/// built-in sample data. Release builds ignore them.
 nonisolated struct LaunchOptions: Sendable {
     nonisolated enum Screen: String, Sendable {
-        case today, search, word, saved, review, explain
+        case today, search, word, saved, review, context
     }
 
     var screen: Screen?
@@ -36,6 +39,8 @@ nonisolated struct LaunchOptions: Sendable {
     var appearance: Appearance?
     var largeText = false
     var dragDemo = false
+    var fmMock = false
+    var fmUnavailable = false
 
     var usesSampleData: Bool { screen != nil || dragDemo }
 
@@ -59,11 +64,16 @@ nonisolated struct LaunchOptions: Sendable {
         appearance = value(after: "-appearance").flatMap(Appearance.init(rawValue:))
         largeText = arguments.contains("-largeText")
         dragDemo = arguments.contains("-dragDemo")
+        fmMock = arguments.contains("-fmMock")
+        fmUnavailable = arguments.contains("-fmUnavailable")
     }
 
     /// Words used by the screenshots, matching the design mockups.
     static let sampleWord = "ephemeral"
     static let sampleQuery = "ephem"
+    /// "In a sentence" (`-screen context`) and the saved phrase on the Saved screen.
+    static let samplePhrase = "occasional showers"
+    static let sampleSentence = "Expect occasional showers this afternoon."
 }
 
 /// Screenshot job: once the requested screen shows its data, the app writes

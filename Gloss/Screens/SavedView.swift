@@ -2,7 +2,8 @@ import SwiftData
 import SwiftUI
 
 /// Saved (the Word Book): a count line, All / Learning / Known, the
-/// "words to review" card and the saved words with their familiarity rings.
+/// "words to review" card, saved phrases with their sentences, and the saved
+/// words with their familiarity rings.
 struct SavedView: View {
     var openReview: () -> Void = {}
 
@@ -22,7 +23,10 @@ struct SavedView: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Query(sort: \SavedWord.added, order: .reverse) private var saved: [SavedWord]
+    @Query(sort: \SavedPhrase.added, order: .reverse) private var phrases: [SavedPhrase]
     @State private var filter: Filter = .all
+    /// iPad: "In a sentence" as a sheet.
+    @State private var contextSheet: ContextRequest?
     @State private var meanings: [String: String] = [:]
     @State private var now = Date.now
 
@@ -46,6 +50,7 @@ struct SavedView: View {
             .toolbar(.hidden, for: .navigationBar)
             .glossDestinations()
         }
+        .inSentenceSheet($contextSheet)
         .onAppear { now = .now }
         .onChange(of: saved.map(\.word), initial: true) { _, words in
             let found = dictionary.summaries(words: words)
@@ -101,9 +106,11 @@ struct SavedView: View {
     }
 
     private var countLine: String {
-        guard !saved.isEmpty else { return "No words yet" }
-        let words = saved.count == 1 ? "1 word" : "\(saved.count) words"
-        return "\(words) · \(dueCount) ready to review"
+        guard !saved.isEmpty || !phrases.isEmpty else { return "No words yet" }
+        var parts = [saved.count == 1 ? "1 word" : "\(saved.count) words"]
+        if !phrases.isEmpty { parts.append(phrases.count == 1 ? "1 phrase" : "\(phrases.count) phrases") }
+        parts.append("\(dueCount) ready to review")
+        return parts.joined(separator: " · ")
     }
 
     @ViewBuilder
@@ -190,13 +197,25 @@ struct SavedView: View {
     @ViewBuilder
     private func wordList(columns: Int) -> some View {
         let groups = self.groups
-        if groups.isEmpty {
+        // Phrases have no Leitner box, so they show under All only.
+        let shownPhrases = filter == .all ? phrases : []
+        if groups.isEmpty && shownPhrases.isEmpty {
             Text(emptyText)
                 .glossFont(.callout)
                 .foregroundStyle(Theme.secondaryLabel)
                 .fixedSize(horizontal: false, vertical: true)
         } else {
             VStack(alignment: .leading, spacing: 24) {
+                if !shownPhrases.isEmpty {
+                    VStack(alignment: .leading, spacing: 8) {
+                        ListCaption(text: "Phrases")
+                        SplitColumns(items: shownPhrases, columns: columns) { slice in
+                            GroupedCard(items: slice) { item in
+                                phraseRow(item)
+                            }
+                        }
+                    }
+                }
                 ForEach(groups) { group in
                     VStack(alignment: .leading, spacing: 8) {
                         ListCaption(text: group.title)
@@ -208,6 +227,23 @@ struct SavedView: View {
                     }
                 }
             }
+        }
+    }
+
+    /// A saved phrase with its sentence (or its meaning) under it; opens "In a sentence".
+    @ViewBuilder
+    private func phraseRow(_ item: SavedPhrase) -> some View {
+        let label = SavedPhraseRow(phrase: item.phrase, detail: item.sentence.isEmpty ? item.meaning : item.sentence)
+        if sizeClass == .regular {
+            Button {
+                contextSheet = ContextRequest(phrase: item.phrase, sentence: item.sentence)
+            } label: { label }
+            .buttonStyle(.plain)
+        } else {
+            NavigationLink(value: Route.context(phrase: item.phrase, sentence: item.sentence, explainOnAppear: false)) {
+                label
+            }
+            .buttonStyle(.plain)
         }
     }
 
@@ -254,6 +290,35 @@ struct SavedView: View {
         if minutes == 1 { return "a minute" }
         let names = ["two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"]
         return (minutes <= 10 ? names[minutes - 2] : "\(minutes)") + " minutes"
+    }
+}
+
+/// A saved phrase: the phrase, then its sentence on up to two lines.
+struct SavedPhraseRow: View {
+    let phrase: String
+    let detail: String
+
+    var body: some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(phrase)
+                    .glossFont(.rowTitle)
+                    .foregroundStyle(Theme.label)
+                if !detail.isEmpty {
+                    Text(detail)
+                        .glossFont(.rowSubtitle)
+                        .foregroundStyle(Theme.secondaryLabel)
+                        .lineLimit(2)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Chevron()
+        }
+        .padding(.trailing, 16)
+        .padding(.vertical, 10)
+        .frame(minHeight: 62)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
     }
 }
 

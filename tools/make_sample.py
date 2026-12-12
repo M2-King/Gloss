@@ -24,8 +24,9 @@ SEEDS = [
     "enduring", "stream", "candid", "diligent", "frugal", "run", "happy", "word",
     # More "ephem…" matches for the search screenshot
     "ephemeris",
-    # Phrase search screenshot ("occasional showers") and the Explain spike's sentence
-    "occasional", "shower", "expect", "afternoon",
+    # Phrase search and "In a sentence" ("occasional showers", "Expect occasional
+    # showers this afternoon."), and the dictionary meaning card ("break the ice")
+    "occasional", "shower", "expect", "afternoon", "break the ice", "break", "ice",
 ]
 
 

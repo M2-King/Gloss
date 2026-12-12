@@ -3,13 +3,18 @@ import SwiftUI
 
 /// The search tab. On iPhone the field sits at the bottom (iOS 26, `.searchable`
 /// on the TabView); on iPad it sits at the top of the screen. Results update on
-/// every keystroke and every row already shows its meaning.
+/// every keystroke and every row already shows its meaning. Two to six words get
+/// a meaning card on top: the dictionary's when the phrase is an entry, else
+/// Apple Intelligence's (on device).
 struct SearchView: View {
     @Environment(\.dictionary) private var dictionary
     @Environment(\.modelContext) private var context
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(ExplainService.self) private var explain
     @Query(sort: \RecentSearch.date, order: .reverse) private var recentSearches: [RecentSearch]
+    @Query private var savedWords: [SavedWord]
+    @Query private var savedPhrases: [SavedPhrase]
     /// The search text (shared with the tab bar's field on iPhone).
     @Binding var query: String
     /// iPad: show our own search field at the top of the screen.
@@ -22,6 +27,13 @@ struct SearchView: View {
     @State private var suggestions: [EntrySummary] = []
     /// Two or more words: phrases, examples and word by word.
     @State private var phrase: PhraseResults?
+    /// The meaning card above the phrase results (nil: no card).
+    @State private var meaning: MeaningCardState?
+    /// The phrase the card is about (lowercase words, or the entry's headword).
+    @State private var cardPhrase = ""
+    @State private var meaningTask: Task<Void, Never>?
+    /// iPad: "In a sentence" as a sheet.
+    @State private var contextSheet: ContextRequest?
     @State private var path: [Route] = []
 
     private var trimmed: String { query.trimmingCharacters(in: .whitespaces) }
@@ -57,10 +69,22 @@ struct SearchView: View {
             .toolbar(.hidden, for: .navigationBar)
             .glossDestinations()
         }
+        .inSentenceSheet($contextSheet)
         // Return opens the top hit.
         .onSubmit(of: .search) { openTopHit() }
-        .onChange(of: query, initial: true) { _, _ in runSearch() }
+        .onChange(of: query, initial: true) { old, new in
+            // Warm the model up as soon as the query becomes a phrase.
+            if !old.contains(" ") && new.contains(" ") { explain.prewarm() }
+            runSearch()
+        }
         .onChange(of: focusRequest) { _, _ in fieldFocused = true }
+        .task {
+            // `-screen context`: open "In a sentence" with the sample sentence.
+            if LaunchOptions.current.screen == .context && path.isEmpty && contextSheet == nil {
+                openContext(phrase: LaunchOptions.samplePhrase, sentence: LaunchOptions.sampleSentence,
+                            explainOnAppear: true)
+            }
+        }
     }
 
     private var isPad: Bool { sizeClass == .regular }
@@ -159,12 +183,12 @@ struct SearchView: View {
 
     // MARK: Phrases
 
-    /// a. Phrases, b. Found in examples, c. Word by word (or the hard words of a sentence).
-    /// iPad: a and b on the left, c on the right.
+    /// The meaning card, then a. Phrases, b. Found in examples, c. Word by word (or
+    /// the hard words of a sentence). iPad: the card, a and b on the left, c on the right.
     @ViewBuilder
     private func phraseResults(_ results: PhraseResults) -> some View {
-        let hasLeft = !results.phrases.isEmpty || !results.examples.isEmpty
-        if results.isEmpty && !results.isSentence {
+        let hasLeft = meaning != nil || !results.phrases.isEmpty || !results.examples.isEmpty
+        if results.isEmpty && !results.isSentence && meaning == nil {
             Text("Gloss has no phrase, example or word that matches. Check the spelling of each word.")
                 .glossFont(.body)
                 .foregroundStyle(Theme.secondaryLabel)
@@ -173,6 +197,7 @@ struct SearchView: View {
         } else if usesColumns && hasLeft {
             HStack(alignment: .top, spacing: 24) {
                 VStack(alignment: .leading, spacing: 0) {
+                    meaningSection
                     phraseAndExampleSections(results)
                 }
                 .frame(maxWidth: .infinity, alignment: .topLeading)
@@ -182,8 +207,29 @@ struct SearchView: View {
                 .frame(maxWidth: .infinity, alignment: .topLeading)
             }
         } else {
+            meaningSection
             phraseAndExampleSections(results)
             wordSection(results)
+        }
+    }
+
+    @ViewBuilder
+    private var meaningSection: some View {
+        switch meaning {
+        case nil:
+            EmptyView()
+        case .unavailable?:
+            Text("Whole-phrase meanings need Apple Intelligence.")
+                .glossFont(.callout)
+                .foregroundStyle(Theme.secondaryLabel)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, 16)
+        case let state?:
+            PhraseMeaningCard(phrase: cardPhrase, state: state, isSaved: isCardSaved(state),
+                              canAddSentence: explain.isAvailable,
+                              onAddSentence: { openContext(phrase: cardPhrase) },
+                              onSave: { toggleCardSaved(state) })
+                .padding(.top, 16)
         }
     }
 
@@ -202,10 +248,10 @@ struct SearchView: View {
         }
         if !results.examples.isEmpty {
             ListCaption(text: "Found in examples")
-                .padding(.top, 20)
+                .padding(.top, meaning == nil ? 20 : 24)
             GroupedCard(items: results.examples) { hit in
                 Button { open(hit.entry.word) } label: {
-                    ExampleHitRow(hit: hit)
+                    ExampleHitRow(hit: hit, spellings: results.spellings)
                 }
                 .buttonStyle(.plain)
             }
@@ -216,7 +262,7 @@ struct SearchView: View {
     @ViewBuilder
     private func wordSection(_ results: PhraseResults) -> some View {
         ListCaption(text: results.isSentence ? "Hard words in this sentence" : "Word by word")
-            .padding(.top, 20)
+            .padding(.top, meaning == nil || usesColumns ? 20 : 24)
         if results.words.isEmpty {
             Text(results.isSentence ? "None. Every word here is a common one." : "No words found.")
                 .glossFont(.callout)
@@ -226,7 +272,7 @@ struct SearchView: View {
         } else {
             GroupedCard(items: results.words) { entry in
                 Button { open(entry.word) } label: {
-                    WordRow(word: entry.word, meaning: entry.shortDef.asListMeaning)
+                    PhraseWordRow(entry: entry)
                 }
                 .buttonStyle(.plain)
             }
@@ -238,11 +284,14 @@ struct SearchView: View {
 
     private func runSearch() {
         let q = trimmed
+        meaningTask?.cancel()
+        meaningTask = nil
         guard !q.isEmpty else {
             hits = []
             suggestions = []
             topExample = nil
             phrase = nil
+            meaning = nil
             return
         }
         if PhraseQuery.isPhrase(q) {
@@ -252,15 +301,22 @@ struct SearchView: View {
             suggestions = []
             topExample = nil
             let store = dictionary
+            let wantsCard = ExplainRules.wantsMeaningCard(q)
             Task {
                 let found = await Task.detached { store.phraseSearch(q) }.value
                 guard trimmed == q else { return }
                 phrase = found
-                if found?.isEmpty == false { ReadyMarker.signal(.search) }
+                if wantsCard, let found, !found.isEmpty {
+                    updateMeaning(for: q, results: found)
+                } else {
+                    meaning = nil
+                    if found?.isEmpty == false { ReadyMarker.signal(.search) }
+                }
             }
             return
         }
         phrase = nil
+        meaning = nil
         hits = dictionary.search(q)
         topExample = hits.first.flatMap { dictionary.firstExample(id: $0.entry.id) }
         if !hits.isEmpty { ReadyMarker.signal(.search) }
@@ -272,6 +328,90 @@ struct SearchView: View {
             }
         } else {
             suggestions = []
+        }
+    }
+
+    /// Dictionary first: a phrase that is an entry shows its definition and never
+    /// calls the model. Otherwise a saved answer shows at once, or the model writes
+    /// one once typing pauses (the rest of the results don't wait for it).
+    private func updateMeaning(for q: String, results: PhraseResults) {
+        if let entry = results.exact {
+            cardPhrase = entry.word
+            meaning = .dictionary(entry)
+            explain.noteDictionary(phrase: entry.word, definition: entry.shortDef)
+            ReadyMarker.signal(.search)
+            return
+        }
+        let key = PhraseQuery.words(q).joined(separator: " ")
+        cardPhrase = key
+        guard explain.isAvailable else {
+            meaning = .unavailable
+            ReadyMarker.signal(.search)
+            return
+        }
+        if let saved = explain.cachedMeaning(key, in: context) {
+            meaning = .written(saved)
+            ReadyMarker.signal(.search)
+            return
+        }
+        meaning = .loading
+        let store = dictionary
+        let service = explain
+        let modelContext = context
+        meaningTask = Task {
+            // Wait until typing pauses, so half-typed words don't go to the model.
+            if !LaunchOptions.current.usesSampleData {
+                try? await Task.sleep(for: .milliseconds(650))
+            }
+            guard !Task.isCancelled else { return }
+            let help = await Task.detached { store.phraseHelp(key) }.value
+            guard !Task.isCancelled else { return }
+            let written = await service.phraseMeaning(key, help: help, in: modelContext)
+            guard !Task.isCancelled, trimmed == q else { return }
+            if let written {
+                meaning = .written(written)
+            } else {
+                meaning = .unavailable
+            }
+            ReadyMarker.signal(.search)
+        }
+    }
+
+    private func isCardSaved(_ state: MeaningCardState) -> Bool {
+        if case .dictionary(let entry) = state {
+            return savedWords.contains { $0.word == entry.word }
+        }
+        return savedPhrases.contains { $0.phrase == cardPhrase }
+    }
+
+    /// A dictionary phrase goes into the Word Book like any word (and gets
+    /// reviewed); a written meaning is saved as a phrase.
+    private func toggleCardSaved(_ state: MeaningCardState) {
+        switch state {
+        case .dictionary(let entry):
+            if let existing = savedWords.first(where: { $0.word == entry.word }) {
+                context.delete(existing)
+            } else {
+                context.insert(SavedWord(word: entry.word))
+            }
+        case .written(let text):
+            if let existing = savedPhrases.first(where: { $0.phrase == cardPhrase }) {
+                context.delete(existing)
+            } else {
+                context.insert(SavedPhrase(phrase: cardPhrase, meaning: text))
+            }
+        case .loading, .unavailable:
+            return
+        }
+        try? context.save()
+    }
+
+    /// "In a sentence": pushed on iPhone, a sheet on iPad.
+    private func openContext(phrase: String, sentence: String = "", explainOnAppear: Bool = false) {
+        if isPad {
+            contextSheet = ContextRequest(phrase: phrase, sentence: sentence, explainOnAppear: explainOnAppear)
+        } else {
+            path.append(.context(phrase: phrase, sentence: sentence, explainOnAppear: explainOnAppear))
         }
     }
 
@@ -401,27 +541,104 @@ struct SearchRow: View {
     }
 }
 
-/// A "Found in examples" row: the sentence, then the headword it comes from.
-/// Tapping opens that headword.
+/// A "Found in examples" row: the sentence with the phrase in bold, then
+/// "from shower ›". Tapping opens that headword.
 struct ExampleHitRow: View {
     let hit: ExampleHit
+    /// The spellings searched for each word, to find the phrase in the sentence.
+    var spellings: [[String]] = []
+
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(sentence)
+                .glossFont(.example)
+                .foregroundStyle(Theme.chipLabel)
+                .fixedSize(horizontal: false, vertical: true)
+            Text(source)
+                .glossFont(.caption)
+                .foregroundStyle(Theme.secondaryLabel)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.vertical, 14)
+        .padding(.trailing, 16)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(hit.text) From \(hit.entry.word).")
+    }
+
+    private var sentence: AttributedString {
+        var text = AttributedString(hit.text)
+        if let range = Self.phraseRange(in: hit.text, spellings: spellings),
+           let attributed = Range(range, in: text) {
+            text[attributed].inlinePresentationIntent = .stronglyEmphasized
+            text[attributed].foregroundColor = colorScheme == .dark ? Theme.accent : Theme.label
+        }
+        return text
+    }
+
+    private var source: AttributedString {
+        var word = AttributedString(hit.entry.word)
+        word.inlinePresentationIntent = .stronglyEmphasized
+        word.foregroundColor = Theme.label
+        return AttributedString("from ") + word + AttributedString(" ›")
+    }
+
+    /// Where the phrase's words stand in a row in the sentence, in any searched spelling.
+    static func phraseRange(in text: String, spellings: [[String]]) -> Range<String.Index>? {
+        guard !spellings.isEmpty else { return nil }
+        var words: [(word: String, range: Range<String.Index>)] = []
+        var start: String.Index?
+        var index = text.startIndex
+        while index <= text.endIndex {
+            let isWordCharacter = index < text.endIndex
+                && (text[index].isLetter || text[index].isNumber || text[index] == "'" || text[index] == "\u{2019}")
+            if isWordCharacter {
+                if start == nil { start = index }
+            } else if let s = start {
+                let word = text[s..<index].lowercased().replacingOccurrences(of: "\u{2019}", with: "'")
+                words.append((word, s..<index))
+                start = nil
+            }
+            if index == text.endIndex { break }
+            index = text.index(after: index)
+        }
+        guard words.count >= spellings.count else { return nil }
+        for first in 0...(words.count - spellings.count)
+        where spellings.indices.allSatisfy({ spellings[$0].contains(words[first + $0].word) }) {
+            return words[first].range.lowerBound..<words[first + spellings.count - 1].range.upperBound
+        }
+        return nil
+    }
+}
+
+/// A "Word by word" row: the word and its part of speech, then its meaning on one line.
+struct PhraseWordRow: View {
+    let entry: EntrySummary
 
     var body: some View {
         HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 3) {
-                Text(hit.text)
-                    .glossFont(.body)
-                    .foregroundStyle(Theme.label)
-                    .fixedSize(horizontal: false, vertical: true)
-                Text("From “\(hit.entry.word)”")
-                    .glossFont(.caption)
+            VStack(alignment: .leading, spacing: 1) {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text(entry.word)
+                        .glossFont(.rowTitle)
+                        .foregroundStyle(Theme.label)
+                    Text(entry.pos)
+                        .glossFont(.caption, weight: .medium)
+                        .foregroundStyle(Theme.secondaryLabel)
+                }
+                Text(entry.shortDef.asListMeaning)
+                    .glossFont(.rowSubtitle)
                     .foregroundStyle(Theme.secondaryLabel)
+                    .lineLimit(1)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             Chevron()
         }
-        .padding(.vertical, 12)
         .padding(.trailing, 16)
+        .padding(.vertical, 8)
+        .frame(minHeight: 62)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
     }
