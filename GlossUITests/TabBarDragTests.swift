@@ -43,6 +43,11 @@ final class TabBarDragTests: XCTestCase {
         }
         start.press(forDuration: 0.6, thenDragTo: halfway,
                     withVelocity: XCUIGestureVelocity(rawValue: 80), thenHoldForDuration: 8)
+        let afterHold = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        afterHold.name = "After the halfway drag"
+        afterHold.lifetime = .keepAlways
+        add(afterHold)
+        XCTAssertEqual(app.state, .runningForeground, "Gloss stopped during the halfway drag")
 
         // 2. Back to Today, then drag all the way to Saved and let go.
         today.tap()

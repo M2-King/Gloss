@@ -22,7 +22,7 @@ jobs:
   ipa:
     name: Unsigned IPA
     runs-on: macos-latest
-    timeout-minutes: 40
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
 
@@ -78,7 +78,7 @@ jobs:
   screenshots:
     name: Simulator screenshots
     runs-on: macos-latest
-    timeout-minutes: 75
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
 
@@ -116,3 +116,12 @@ jobs:
           name: screenshots
           path: screenshots
           if-no-files-found: warn
+
+      # Result bundles of failed UI test runs (passing ones are deleted by the script).
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: ui-test-results
+          path: build/ui-results
+          retention-days: 7
+          if-no-files-found: ignore

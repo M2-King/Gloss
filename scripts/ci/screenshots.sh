@@ -127,9 +127,10 @@ rotate() {  # $1 udid, $2 test
     return 1
   fi
   log "rotating: $2"
-  if xcodebuild test-without-building -xctestrun "$XCTESTRUN" -destination "id=$1" \
+  if with_timeout 240 xcodebuild test-without-building -xctestrun "$XCTESTRUN" -destination "id=$1" \
       -only-testing:"GlossUITests/DeviceOrientation/$2" -parallel-testing-enabled NO \
       -resultBundlePath "$RESULTS/$2.xcresult" > "$OUT/logs/$2.log" 2>&1; then
+    rm -rf "$RESULTS/$2.xcresult"
     return 0
   fi
   echo "::warning::rotation ($2) failed"
@@ -137,20 +138,21 @@ rotate() {  # $1 udid, $2 test
   return 1
 }
 
-# The live drag test (see the header). $3 = capture name prefix.
-drag_test() {  # $1 = device prefix, $2 = udid, $3 = capture name
+# The live drag test (see the header). $3 = capture name prefix, rest = appearances.
+drag_test() {  # $1 = device prefix, $2 = udid, $3 = capture name, $4… = light/dark
   local prefix="$1" udid="$2" name="$3"
+  shift 3
   if [ -z "$XCTESTRUN" ]; then
     log "$prefix: no .xctestrun, skipping the drag test"
     return
   fi
-  for appearance in light dark; do
+  for appearance in "$@"; do
     local shared="/tmp/gloss-ui/$prefix-$appearance"
     rm -rf "$shared"
     mkdir -p "$shared"
     log "$prefix: drag test, $appearance"
     TEST_RUNNER_GLOSS_APPEARANCE="$appearance" TEST_RUNNER_GLOSS_MARKER_DIR="$shared" \
-      xcodebuild test-without-building -xctestrun "$XCTESTRUN" -destination "id=$udid" \
+      with_timeout 300 xcodebuild test-without-building -xctestrun "$XCTESTRUN" -destination "id=$udid" \
         -only-testing:GlossUITests/TabBarDragTests/testLensFollowsTheFinger \
         -parallel-testing-enabled NO \
         -resultBundlePath "$RESULTS/drag-$prefix-$appearance.xcresult" \
@@ -182,6 +184,7 @@ drag_test() {  # $1 = device prefix, $2 = udid, $3 = capture name
     if [ "$rc" -eq 0 ]; then
       DRAG_RESULTS+=("$prefix $appearance: passed")
       log "  drag test passed"
+      rm -rf "$RESULTS/drag-$prefix-$appearance.xcresult"
     else
       DRAG_RESULTS+=("$prefix $appearance: FAILED (exit $rc)")
       echo "::warning::$prefix drag test ($appearance) failed with exit $rc"
@@ -213,14 +216,19 @@ capture() {  # $1 = file prefix, $2 = udid
     for appearance in light dark; do
       shoot "$udid" "$prefix-$screen-$appearance" -screen "$screen" -appearance "$appearance"
     done
-    shoot "$udid" "$prefix-$screen-largetext" -screen "$screen" -appearance light -largeText
+    # Largest text: every iPhone screen; on iPad the two densest ones (keeps the job under 45 min).
+    if [ "$prefix" = "iphone" ] || [ "$screen" = "word" ] || [ "$screen" = "saved" ]; then
+      shoot "$udid" "$prefix-$screen-largetext" -screen "$screen" -appearance light -largeText
+    fi
   done
   if [ "$prefix" = "ipad" ]; then
     # Gloss's own iPad tab bar: -dragDemo freezes the lens halfway between Today and Saved.
     for appearance in light dark; do
       shoot "$udid" "ipad-dragdemo-$appearance" -screen today -appearance "$appearance" -dragDemo
     done
-    drag_test ipad "$udid" ipad-draglive
+    # The live test checks the gesture works; once is enough (the frozen
+    # -dragDemo captures above show both appearances).
+    drag_test ipad "$udid" ipad-draglive light
     # Portrait: the word card's halves stack and the bottom cards wrap.
     if [ "$LANDSCAPE" = 1 ] && rotate "$udid" testPortrait; then
       LANDSCAPE=0
@@ -231,7 +239,7 @@ capture() {  # $1 = file prefix, $2 = udid
   else
     # iPhone uses the system tab bar, whose lens can't be frozen from code, so
     # its "drag demo" capture comes from the live drag test.
-    drag_test iphone "$udid" iphone-dragdemo
+    drag_test iphone "$udid" iphone-dragdemo light dark
   fi
   xcrun simctl shutdown "$udid" || true
 }
