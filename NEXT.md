@@ -21,16 +21,15 @@ All work is on `main` and pushed. The build workflow runs on every push to `main
   - The iPad is captured in landscape, with the portrait word page as well.
   - Result bundles of failed UI test runs are uploaded as `ui-test-results`.
 
-## In progress
+## Verified in run 48930239309 (commit e5e62b0)
 
-- The iPad lens contents. In run 48926887605 the lifted lens was empty: the
-  magnified tabs drawn inside the lifted glass didn't show. They are now an overlay
-  above the glass container (`PadTabBar.lensContents`). Check `ipad-dragdemo-*` and
-  `ipad-draglive-light` in the next run.
+- The iPad lens shows the magnified tab halves (accent) with a rim; frozen
+  (`-dragDemo`) and live drag both work. All 34 captures waited for the ready marker.
+- `Gloss-unsigned.ipa` (21.8 MB) is an artifact of that run.
 
 ## Next steps
 
-1. When the run is green:
+1. (Done for run 48930239309.) After later runs:
    - download the screenshots with
      `gh run download <id> -n screenshots -D build/shots`;
    - make contact sheets with
