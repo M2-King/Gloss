@@ -89,11 +89,16 @@ struct ReviewView: View {
                 Text(progressLabel)
                     .glossFont(.callout, weight: .semibold)
                     .foregroundStyle(Theme.chipLabel)
+                    // VoiceOver reads the counter and the bar as one element
+                    // (the 4 pt bar on its own was too small to find).
+                    .accessibilityLabel(progressSpoken)
+                    .accessibilityValue(queue.isEmpty || isDone ? "" : "\(Int((progress * 100).rounded())) percent")
                 Spacer()
                 Color.clear.frame(width: 44, height: 44)
             }
             if !queue.isEmpty {
                 ProgressBar(value: progress)
+                    .accessibilityHidden(true)
             }
         }
     }
@@ -102,6 +107,11 @@ struct ReviewView: View {
         if queue.isEmpty { return "Review" }
         if isDone { return "Done" }
         return "\(index + 1) of \(queue.count)"
+    }
+
+    private var progressSpoken: String {
+        if queue.isEmpty || isDone { return progressLabel }
+        return "Word \(index + 1) of \(queue.count)"
     }
 
     private var progress: Double {
