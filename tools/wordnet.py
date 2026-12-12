@@ -13,6 +13,10 @@ Wiktionary synonym lists mix close synonyms with loosely related words
   antonyms. A satellite adjective takes the antonym of its "similar to" head
   (meticulous -> careful -> careless).
 
+All three use only the headword's first TOP_SYNSETS synsets for the part of
+speech. WordNet lists a word's senses most frequent first, so this keeps rare
+senses out (run -> "ladder", from the stocking sense).
+
 Download: https://github.com/globalwordnet/english-wordnet/releases
 (english-wordnet-2025.xml.gz, WN-LMF format).
 """
@@ -43,6 +47,9 @@ will with without would you your
 """.split())
 
 TOKEN = re.compile(r"[a-z]+")
+
+# How many of the headword's synsets (per part of speech, most frequent first) count.
+TOP_SYNSETS = 2
 
 
 def _norm(word: str) -> str:
@@ -143,6 +150,8 @@ class WordNet:
         return bool(wanted) and any(p in wanted for p, _s, _i in self.lemma_senses.get(_norm(word), []))
 
     def _senses(self, word: str, pos: str | None, strict: bool = False) -> list[tuple[str, str, str]]:
+        """The word's senses for this part of speech, most frequent first. Not
+        strict: all parts of speech when WordNet doesn't have this one."""
         wanted = POS_MAP.get(pos or "", "")
         found = self.lemma_senses.get(_norm(word), [])
         same_pos = [x for x in found if x[0] in wanted] if wanted else []
@@ -150,8 +159,20 @@ class WordNet:
             return same_pos
         return same_pos or found
 
+    def _top_senses(self, word: str, pos: str | None, strict: bool = False) -> list[tuple[str, str, str]]:
+        """The first TOP_SYNSETS senses for the part of speech (or for each part
+        of speech, when falling back to all of them)."""
+        out: list[tuple[str, str, str]] = []
+        count: dict[str, int] = defaultdict(int)
+        for sense in self._senses(word, pos, strict):
+            group = "a" if sense[0] in "as" else sense[0]
+            if count[group] < TOP_SYNSETS:
+                count[group] += 1
+                out.append(sense)
+        return out
+
     def _synsets(self, word: str, pos: str | None, strict: bool = False) -> set[str]:
-        return {s for _p, s, _i in self._senses(word, pos, strict)}
+        return {s for _p, s, _i in self._top_senses(word, pos, strict)}
 
     def _with_similar(self, synsets: set[str]) -> set[str]:
         out = set(synsets)
@@ -191,15 +212,20 @@ class WordNet:
     CONFIDENT = 6.0
 
     def chosen_senses(self, word: str, pos: str | None, definition: str) -> list[tuple[float, int, str, str]]:
-        """The senses that match the definition: the clear winner and any close
-        runner-up, or WordNet's first sense when nothing matches well."""
+        """The senses that match the definition, from the first TOP_SYNSETS only:
+        the clear winner and any close runner-up, or WordNet's first sense when
+        nothing matches well. None when the definition clearly matches a less
+        common sense instead (its synonyms would be for another meaning)."""
         ranked = self.ranked_senses(word, pos, definition)
-        if not ranked:
+        top_ranked = [r for r in ranked if r[1] < TOP_SYNSETS]
+        if not top_ranked:
             return []
-        top = ranked[0][0]
+        top = top_ranked[0][0]
         if top < self.CONFIDENT:
-            return [min(ranked, key=lambda r: r[1])]
-        return [r for r in ranked if r[0] >= 0.6 * top]
+            if ranked[0][0] >= self.CONFIDENT:
+                return []
+            return [min(top_ranked, key=lambda r: r[1])]
+        return [r for r in top_ranked if r[0] >= 0.6 * top]
 
     def best_sense(self, word: str, pos: str | None, definition: str) -> tuple[str, str, float] | None:
         chosen = self.chosen_senses(word, pos, definition)

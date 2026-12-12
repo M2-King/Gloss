@@ -24,6 +24,8 @@ SEEDS = [
     "enduring", "stream", "candid", "diligent", "frugal", "run", "happy", "word",
     # More "ephem…" matches for the search screenshot
     "ephemeris",
+    # Phrase search screenshot ("occasional showers") and the Explain spike's sentence
+    "occasional", "shower", "expect", "afternoon",
 ]
 
 
@@ -69,7 +71,7 @@ def main() -> None:
         "SELECT name, sql FROM src.sqlite_master WHERE sql IS NOT NULL AND type IN ('table','index') "
         "ORDER BY CASE type WHEN 'table' THEN 0 ELSE 1 END").fetchall()
     for name, sql in schema:
-        if name.startswith("term_fts_") or name.startswith("sqlite_"):
+        if name.startswith(("term_fts_", "example_fts_", "sqlite_")):
             continue  # FTS5 shadow tables come with the virtual table; stats come from ANALYZE
         db.execute(sql)
     db.execute(f"INSERT INTO entry SELECT * FROM src.entry WHERE id IN ({id_list})")
@@ -80,6 +82,11 @@ def main() -> None:
     db.execute(f"INSERT INTO form SELECT * FROM src.form WHERE entry_id IN ({id_list})")
     db.execute(f"INSERT INTO term SELECT * FROM src.term WHERE entry_id IN ({id_list})")
     db.execute("INSERT INTO term_fts(term_fts) VALUES ('rebuild')")
+    # example_fts is contentless, so it is refilled from the sample's own senses
+    # (same rowids as build_db.py: entry_id * 16 + ord * 2 + 0/1).
+    db.execute("INSERT INTO example_fts(rowid, text) "
+               "SELECT entry_id * 16 + ord * 2, ex1 FROM sense WHERE ex1 IS NOT NULL "
+               "UNION ALL SELECT entry_id * 16 + ord * 2 + 1, ex2 FROM sense WHERE ex2 IS NOT NULL")
     db.execute(f"INSERT INTO wotd SELECT ROW_NUMBER() OVER (ORDER BY day) - 1, entry_id FROM src.wotd "
                f"WHERE entry_id IN ({id_list})")
     db.execute(f"INSERT INTO difference SELECT * FROM src.difference WHERE entry_id IN ({id_list})")

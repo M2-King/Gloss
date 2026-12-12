@@ -70,6 +70,9 @@ targets:
         ENABLE_PREVIEWS: YES
         GENERATE_INFOPLIST_FILE: NO
         CODE_SIGN_ENTITLEMENTS: ""
+        # Hidden "Explain in context" spike (Gloss/Spike, FoundationModels). In the
+        # test IPA so it can be tried on a device; remove before v0.1.0.
+        OTHER_SWIFT_FLAGS: "$(inherited) -DEXPLAIN_SPIKE"
 
   # UI test used by the screenshot job: drags across the tab bar (lens) and
   # checks that letting go on Saved switches tabs. Simulator only.

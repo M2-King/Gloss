@@ -28,6 +28,19 @@ enum AppTab: String, Hashable {
 /// iPhone-style bar, centred at the bottom (no sidebar, no top tab bar).
 struct RootView: View {
     var body: some View {
+        #if EXPLAIN_SPIKE
+        if LaunchOptions.current.screen == .explain {
+            NavigationStack { ExplainSpikeView() }
+        } else {
+            tabs
+        }
+        #else
+        tabs
+        #endif
+    }
+
+    @ViewBuilder
+    private var tabs: some View {
         if UIDevice.current.userInterfaceIdiom == .pad {
             PadRootView()
         } else {
@@ -45,7 +58,7 @@ struct RootView: View {
     }
 
     static var initialQuery: String {
-        LaunchOptions.current.screen == .search ? LaunchOptions.sampleQuery : ""
+        LaunchOptions.current.screen == .search ? (LaunchOptions.current.query ?? LaunchOptions.sampleQuery) : ""
     }
 }
 

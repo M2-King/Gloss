@@ -50,3 +50,6 @@ for pair in (["today", "search"], ["word", "saved"], ["review"]):
 sheet([["ipad-word-largetext", "ipad-saved-largetext"]], 560, "ipad-largetext.png")
 sheet([["ipad-word-portrait-light", "ipad-word-portrait-dark"]], 900, "ipad-word-portrait.png")
 sheet([["ipad-dragdemo-light", "ipad-dragdemo-dark"], ["ipad-draglive-light"]], 560, "ipad-dragdemo.png")
+# Phrase search ("occasional showers") and the Explain spike.
+sheet([["iphone-phrase-light", "iphone-phrase-dark", "iphone-explain-spike"]], 1100, "iphone-phrase.png")
+sheet([["ipad-phrase-light", "ipad-phrase-dark"]], 560, "ipad-phrase.png")

@@ -221,6 +221,14 @@ capture() {  # $1 = file prefix, $2 = udid
       shoot "$udid" "$prefix-$screen-largetext" -screen "$screen" -appearance light -largeText
     fi
   done
+  # Phrase search: two or more words show phrases, examples and word by word.
+  for appearance in light dark; do
+    shoot "$udid" "$prefix-phrase-$appearance" -screen search -query "occasional showers" -appearance "$appearance"
+  done
+  if [ "$prefix" = "iphone" ]; then
+    # Explain-in-context spike: what FoundationModels' availability returns on the simulator.
+    shoot "$udid" "iphone-explain-spike" -screen explain -appearance light
+  fi
   if [ "$prefix" = "ipad" ]; then
     # Gloss's own iPad tab bar: -dragDemo freezes the lens halfway between Today and Saved.
     for appearance in light dark; do

@@ -19,9 +19,12 @@ struct SearchView: View {
     @State private var hits: [SearchHit] = []
     @State private var topExample: String?
     @State private var suggestions: [EntrySummary] = []
+    /// Two or more words: phrases, examples and word by word.
+    @State private var phrase: PhraseResults?
     @State private var path: [Route] = []
 
     private var trimmed: String { query.trimmingCharacters(in: .whitespaces) }
+    private var isPhraseQuery: Bool { PhraseQuery.isPhrase(trimmed) }
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -35,6 +38,8 @@ struct SearchView: View {
                     }
                     if trimmed.isEmpty {
                         emptyState
+                    } else if isPhraseQuery {
+                        if let phrase { phraseResults(phrase) }
                     } else if let top = hits.first {
                         results(top: top)
                     } else {
@@ -149,6 +154,83 @@ struct SearchView: View {
         }
     }
 
+    // MARK: Phrases
+
+    /// a. Phrases, b. Found in examples, c. Word by word (or the hard words of a sentence).
+    /// iPad: a and b on the left, c on the right.
+    @ViewBuilder
+    private func phraseResults(_ results: PhraseResults) -> some View {
+        let hasLeft = !results.phrases.isEmpty || !results.examples.isEmpty
+        if results.isEmpty && !results.isSentence {
+            Text("Gloss has no phrase, example or word that matches. Check the spelling of each word.")
+                .glossFont(.body)
+                .foregroundStyle(Theme.secondaryLabel)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, 12)
+        } else if isPad && hasLeft {
+            HStack(alignment: .top, spacing: 24) {
+                VStack(alignment: .leading, spacing: 0) {
+                    phraseAndExampleSections(results)
+                }
+                .frame(maxWidth: .infinity, alignment: .topLeading)
+                VStack(alignment: .leading, spacing: 0) {
+                    wordSection(results)
+                }
+                .frame(maxWidth: .infinity, alignment: .topLeading)
+            }
+        } else {
+            phraseAndExampleSections(results)
+            wordSection(results)
+        }
+    }
+
+    @ViewBuilder
+    private func phraseAndExampleSections(_ results: PhraseResults) -> some View {
+        if !results.phrases.isEmpty {
+            ListCaption(text: "Phrases")
+                .padding(.top, 20)
+            GroupedCard(items: results.phrases) { entry in
+                Button { open(entry.word) } label: {
+                    WordRow(word: entry.word, meaning: entry.shortDef.asListMeaning)
+                }
+                .buttonStyle(.plain)
+            }
+            .padding(.top, 8)
+        }
+        if !results.examples.isEmpty {
+            ListCaption(text: "Found in examples")
+                .padding(.top, 20)
+            GroupedCard(items: results.examples) { hit in
+                Button { open(hit.entry.word) } label: {
+                    ExampleHitRow(hit: hit)
+                }
+                .buttonStyle(.plain)
+            }
+            .padding(.top, 8)
+        }
+    }
+
+    @ViewBuilder
+    private func wordSection(_ results: PhraseResults) -> some View {
+        ListCaption(text: results.isSentence ? "Hard words in this sentence" : "Word by word")
+            .padding(.top, 20)
+        if results.words.isEmpty {
+            Text(results.isSentence ? "None. Every word here is a common one." : "No words found.")
+                .glossFont(.callout)
+                .foregroundStyle(Theme.secondaryLabel)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, 8)
+        } else {
+            GroupedCard(items: results.words) { entry in
+                Button { open(entry.word) } label: {
+                    WordRow(word: entry.word, meaning: entry.shortDef.asListMeaning)
+                }
+                .buttonStyle(.plain)
+            }
+            .padding(.top, 8)
+        }
+    }
+
     // MARK: Actions
 
     private func runSearch() {
@@ -157,8 +239,25 @@ struct SearchView: View {
             hits = []
             suggestions = []
             topExample = nil
+            phrase = nil
             return
         }
+        if PhraseQuery.isPhrase(q) {
+            // Several queries: run them off the main thread, and keep the last
+            // results on screen until the new ones are ready.
+            hits = []
+            suggestions = []
+            topExample = nil
+            let store = dictionary
+            Task {
+                let found = await Task.detached { store.phraseSearch(q) }.value
+                guard trimmed == q else { return }
+                phrase = found
+                if found?.isEmpty == false { ReadyMarker.signal(.search) }
+            }
+            return
+        }
+        phrase = nil
         hits = dictionary.search(q)
         topExample = hits.first.flatMap { dictionary.firstExample(id: $0.entry.id) }
         if !hits.isEmpty { ReadyMarker.signal(.search) }
@@ -174,7 +273,12 @@ struct SearchView: View {
     }
 
     private func openTopHit() {
-        if let top = hits.first { open(top.entry.word) }
+        if isPhraseQuery, let phrase {
+            let first = phrase.phrases.first ?? phrase.examples.first?.entry ?? phrase.words.first
+            if let first { open(first.word) }
+        } else if let top = hits.first {
+            open(top.entry.word)
+        }
     }
 
     private func open(_ word: String) {
@@ -283,6 +387,32 @@ struct SearchRow: View {
                     .glossFont(.rowSubtitle)
                     .foregroundStyle(Theme.secondaryLabel)
                     .lineLimit(1)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Chevron()
+        }
+        .padding(.vertical, 12)
+        .padding(.trailing, 16)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// A "Found in examples" row: the sentence, then the headword it comes from.
+/// Tapping opens that headword.
+struct ExampleHitRow: View {
+    let hit: ExampleHit
+
+    var body: some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(hit.text)
+                    .glossFont(.body)
+                    .foregroundStyle(Theme.label)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text("From “\(hit.entry.word)”")
+                    .glossFont(.caption)
+                    .foregroundStyle(Theme.secondaryLabel)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             Chevron()

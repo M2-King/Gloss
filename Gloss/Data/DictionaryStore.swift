@@ -13,7 +13,8 @@ nonisolated final class DictionaryStore: Sendable {
     }()
 
     let isSample: Bool
-    private let dbQueue: DatabaseQueue
+    /// Read-only; also used by phrase search (PhraseSearch.swift).
+    let dbQueue: DatabaseQueue
     private let headwordIndex = HeadwordIndex()
 
     init(url: URL) throws {
@@ -39,10 +40,10 @@ nonisolated final class DictionaryStore: Sendable {
 
     // MARK: Entries
 
-    private static let summaryColumns =
+    static let summaryColumns =
         "id, word, zipf, band, pos, short_def, ipa_uk, ipa_us, syllables, stress, register"
 
-    private static func summary(_ row: Row) -> EntrySummary {
+    static func summary(_ row: Row) -> EntrySummary {
         let syllables: String? = row["syllables"]
         return EntrySummary(
             id: row["id"],

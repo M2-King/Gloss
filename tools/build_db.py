@@ -674,6 +674,12 @@ CREATE VIRTUAL TABLE term_fts USING fts5(
   term, content='term', content_rowid='id',
   tokenize="unicode61 remove_diacritics 2", prefix='1 2 3'
 );
+-- Example sentences, for phrase search ("occasional showers"). Contentless (only
+-- the index is stored); the rowid points back to the sentence:
+-- entry_id * 16 + sense ord * 2 + (0 for ex1, 1 for ex2).
+CREATE VIRTUAL TABLE example_fts USING fts5(
+  text, content='', tokenize="unicode61 remove_diacritics 2"
+);
 CREATE TABLE wotd (day INTEGER PRIMARY KEY, entry_id INTEGER NOT NULL);
 CREATE TABLE difference (
   entry_id INTEGER NOT NULL,
@@ -694,6 +700,12 @@ ATTRIBUTION = (
     "(Copyright 1993-2015 Carnegie Mellon University, BSD licence). Word frequencies "
     "come from wordfreq by Robyn Speer (data under CC BY-SA 4.0)."
 )
+
+
+def example_index_rows(sense_rows) -> list[tuple[int, str]]:
+    """(rowid, text) for example_fts from sense rows (entry_id, ord, pos, def, ex1, ex2, ...)."""
+    return [(row[0] * 16 + row[1] * 2 + n, text)
+            for row in sense_rows for n, text in enumerate((row[4], row[5])) if text]
 
 
 def load_cmudict(path: str) -> dict[str, list[str]]:
@@ -923,6 +935,9 @@ def build(args) -> None:
 
     db.executemany("INSERT INTO entry VALUES (?,?,?,?,?,?,?,?,?,?,?,?)", entry_rows)
     db.executemany("INSERT INTO sense VALUES (?,?,?,?,?,?,?,?)", sense_rows)
+    assert MAX_SENSES <= 8, "example_fts rowids leave room for 8 senses per entry"
+    example_rows = example_index_rows(sense_rows)
+    db.executemany("INSERT INTO example_fts(rowid, text) VALUES (?,?)", example_rows)
     db.executemany("INSERT INTO relation VALUES (?,?,?,?,?)", rel_rows)
     db.executemany("INSERT INTO etymology VALUES (?,?)", ety_rows)
     db.executemany("INSERT INTO form VALUES (?,?)", sorted(form_rows))
@@ -961,6 +976,7 @@ def build(args) -> None:
     db.executemany("INSERT INTO meta VALUES (?,?)", list(meta.items()))
     db.commit()
     db.execute("INSERT INTO term_fts(term_fts) VALUES ('optimize')")
+    db.execute("INSERT INTO example_fts(example_fts) VALUES ('optimize')")
     db.commit()
     db.execute("VACUUM")
     db.execute("ANALYZE")
@@ -988,6 +1004,7 @@ def build(args) -> None:
     print(f"With an example:    {with_ex:,} ({with_ex / max(1, len(entry_rows)):.0%}), "
           f"{tatoeba_used:,} from Tatoeba")
     print(f"With stress dots:   {syl_ok:,} ({syl_ok / max(1, len(entry_rows)):.0%})")
+    print(f"Example index:      {len(example_rows):,} sentences")
     print(f"Word of the Day:    {len(wotd_candidates):,} candidates")
     bands = Counter(r[3] for r in entry_rows)
     print(f"Bands:              Common {bands[0]:,} · Less common {bands[1]:,} · Rare {bands[2]:,}")

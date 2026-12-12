@@ -62,6 +62,9 @@ struct SettingsView: View {
 
 struct AboutView: View {
     @Environment(\.dictionary) private var dictionary
+    #if EXPLAIN_SPIKE
+    @State private var showsSpike = false
+    #endif
 
     private var appVersion: String {
         let info = Bundle.main.infoDictionary
@@ -73,7 +76,7 @@ struct AboutView: View {
     var body: some View {
         Form {
             Section {
-                LabeledContent("Version", value: appVersion)
+                versionRow
                 LabeledContent("Dictionary", value: dictionary.meta("version") ?? "?")
                 LabeledContent("Words", value: (dictionary.meta("entries").flatMap(Int.init) ?? 0)
                     .formatted(.number.locale(Locale(identifier: "en_US"))))
@@ -100,6 +103,21 @@ struct AboutView: View {
         }
         .navigationTitle("About & licences")
         .navigationBarTitleDisplayMode(.inline)
+        #if EXPLAIN_SPIKE
+        .navigationDestination(isPresented: $showsSpike) { ExplainSpikeView() }
+        #endif
+    }
+
+    /// Spike builds: a long press on Version opens the hidden "Explain in context" test.
+    @ViewBuilder
+    private var versionRow: some View {
+        #if EXPLAIN_SPIKE
+        LabeledContent("Version", value: appVersion)
+            .contentShape(Rectangle())
+            .onLongPressGesture(minimumDuration: 1.5) { showsSpike = true }
+        #else
+        LabeledContent("Version", value: appVersion)
+        #endif
     }
 }
 

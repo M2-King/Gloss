@@ -22,15 +22,17 @@ nonisolated enum Appearance: String, CaseIterable, Identifiable, Sendable {
 }
 
 /// DEBUG-only launch arguments for the CI screenshot job:
-/// `-screen today|search|word|saved|review`, `-appearance light|dark`, `-largeText`,
+/// `-screen today|search|word|saved|review|explain`, `-query "occasional showers"`
+/// (the search text; default "ephem"), `-appearance light|dark`, `-largeText`,
 /// and `-dragDemo` (the iPad tab bar's lens frozen halfway between Today and Saved).
 /// They switch the app to built-in sample data. Release builds ignore them.
 nonisolated struct LaunchOptions: Sendable {
     nonisolated enum Screen: String, Sendable {
-        case today, search, word, saved, review
+        case today, search, word, saved, review, explain
     }
 
     var screen: Screen?
+    var query: String?
     var appearance: Appearance?
     var largeText = false
     var dragDemo = false
@@ -53,6 +55,7 @@ nonisolated struct LaunchOptions: Sendable {
             return arguments[i + 1]
         }
         screen = value(after: "-screen").flatMap(Screen.init(rawValue:))
+        query = value(after: "-query")
         appearance = value(after: "-appearance").flatMap(Appearance.init(rawValue:))
         largeText = arguments.contains("-largeText")
         dragDemo = arguments.contains("-dragDemo")
