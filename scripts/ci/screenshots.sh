@@ -248,8 +248,9 @@ unit_tests() {  # $1 = udid
     echo "::error::unit tests failed"
   fi
   # Swift Testing's lines: "Test x() passed", "Test x() recorded an issue", "Test run with …".
+  # (The app host's own CoreData log lines also contain "error:"; leave them out.)
   grep -E "Test .*(passed|failed|recorded an issue)|Test run with|Expectation failed|error:" \
-    "$OUT/logs/unit-tests.log" | tail -80 > "$OUT/unit-tests.txt"
+    "$OUT/logs/unit-tests.log" | grep -v "CoreData" | tail -80 > "$OUT/unit-tests.txt"
   log "  unit tests: $UNIT_RESULT"
   tail -5 "$OUT/unit-tests.txt"
 }

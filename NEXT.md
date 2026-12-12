@@ -1,62 +1,63 @@
 # Where things stand (2026-12-12)
 
 All work is on `main` and pushed. The build workflow runs on every push to `main`
-(about 3 min for the IPA, 35 min for the screenshots), so push in batches; put
+(about 3 min for the IPA, 35–40 min for the screenshots), so push in batches; put
 `[skip ci]` in docs-only commits. Don't tag `v0.1.0` until the user says so: they are
-testing on their iPad (test pre-release `test-1` holds the IPA of run 48930239309).
+testing on their iPad (pre-releases `test-1`, `test-3` hold test IPAs).
 
-## Done in this round
+## Done in this round: whole-phrase meanings (Apple Intelligence)
 
-- **Synonyms:** WordNet-confirmed and WordNet-only synonyms/opposites use only the
-  headword's first 2 WordNet synsets for the part of speech (`TOP_SYNSETS` in
-  `tools/wordnet.py`). Synonyms on 20,034 headwords (was 20,740), opposites on 7,667
-  (was 7,922). `run` keeps only "escape"; `abandon` now has none (OEWN puts
-  desert/forsake in its 5th synset). `data-v1` re-uploaded (45.3 MB).
-- **Phrase search:** `example_fts` (contentless FTS5 over example sentences) in the
-  database; `Gloss/Data/PhraseSearch.swift`; Search shows Phrases, Found in examples, and
-  Word by word (or "Hard words in this sentence"). `tools/show_entry.py --phrase` runs the
-  same queries in Python. CI captures `*-phrase-light/dark` ("occasional showers").
-- **Step 6 (accessibility):**
-  - stress dots and meaning numbers scale with Dynamic Type; the stress hint gets its
-    own line at accessibility sizes;
-  - the iPhone search magnifier is a template in light mode (it vanished when the glass
-    turned dark over the black Word of the Day card); the iPad tab bar's selection has a
-    light capsule for the same reason;
-  - at accessibility sizes: Saved's filter becomes a menu (the segmented control doesn't
-    scale), and iPad Today, Search, Review and the word page's bottom cards use fewer
-    columns;
-  - CI captures every screen at the largest text size on both devices and runs Xcode's
-    accessibility audit on the iPhone (`screenshots/accessibility-audit.txt`).
-- **Step 7 spike:** `Gloss/Spike/ExplainSpikeView.swift` (flag `EXPLAIN_SPIKE` in
-  `project.yml`, on in all builds for now). Long-press Version in Settings › About &
-  licences. It checks `SystemLanguageModel.default.availability` and runs one
-  `@Generable` call for "occasional showers" with local definitions as grounding.
+The spike worked on the user's iPad (available, en supported), so the real feature
+replaced it (`Gloss/Explain`, design files in `design/phrase/`):
 
-## Verified in run 48945333118 (commit 01190ba)
+- **Search, 2–6 words** (not ending in . ? !): a meaning card on top.
+  - Dictionary first: a phrase that is an entry (`PhraseResults.exact`, e.g. "break the
+    ice") shows its definition, label DICTIONARY, no chip, no footnote, no model call.
+    "kick the bucket" is NOT in gloss.sqlite, so it goes to the model.
+  - Otherwise: cached answer at once, or a shimmer, then the model's one sentence after a
+    0.65 s typing pause. The rest of the results never wait.
+  - No Apple Intelligence (or any error): the grey line "Whole-phrase meanings need Apple
+    Intelligence." and no "Add the sentence".
+  - Save: a dictionary phrase becomes a SavedWord (reviewed like any word); a written
+    meaning becomes a SavedPhrase.
+  - The "Phrases" list still shows matching phrase headwords, including the exact one.
+- **In a sentence** (`InSentenceView`): pushed on iPhone, `.presentationSizing(.form)` sheet
+  on iPad (Close instead of Back). Not-in-sentence warning uses regular forms plus the
+  dictionary's forms (ran/run). Save to Word Book stores the phrase, sentence and both
+  meanings; Saved shows a "Phrases" group (All only) with the sentence under each phrase.
+- **Model code** (`ExplainService`): availability at launch and on foreground; prewarm on
+  the first space; `@Generable` PhraseMeaning / SentenceMeaning; instructions in the
+  session; `GenerationOptions(sampling: .greedy)`; checks in `ExplainRules` (over 30 words,
+  number/weekday/month not in the input, the phrase itself) with one retry in the same
+  session naming the problems; cache `CachedExplanation` keyed by (normalized phrase,
+  normalized sentence, OS build + prompt version). Grounding: each content word's first
+  sense (Simple English first), at most 6.
+- **Test tools:** Settings › About › "Copy last answers" (flag `GLOSS_TEST_TOOLS`, on in
+  all builds for now; remove before v0.1.0).
+- **CI:** `-fmMock`, `-fmUnavailable`, `-screen context`; captures `*-phrase-ai-*`,
+  `*-context-*`, `*-phrase-off-*`, `*-phrase-dict-*` ("break the ice"); unit tests
+  (`GlossTests`, Swift Testing) run on the iPhone, results in `screenshots/unit-tests.txt`.
 
-- 42 captures, all after the ready marker; drag tests pass (iPhone light/dark, iPad).
-- Phrase search ("occasional showers"): Found in examples + Word by word, both devices,
-  light and dark. Largest text: dots/hint, badges, one-column iPad layouts, Saved menu.
-- Accessibility audit (`screenshots/accessibility-audit.txt`), how to read it:
-  - "Dynamic Type unsupported" in the largest-text runs is an artifact: `-largeText`
-    pins the size, so the audit's own size change has no effect. In the default runs
-    only the capped floating buttons (Save, Show meaning; capped at AX2 on purpose)
-    show as "partially unsupported".
-  - Contrast failures are all text under the floating glass bars at the bottom.
-  - "Clipped" one-line meanings are by design; the date line and IPA pill are not
-    visibly cut (letter spacing / shrink-to-fit).
-  - "Clear text" (small hit area) is the system search field's button.
-  - Real one: the review progress bar was its own tiny element. Fixed in the next
-    commit (merged into the "1 of 3" counter); pushed with [skip ci], so it is not in
-    the IPA of run 48945333118 and gets built by the next code push.
-- Spike on the CI simulator: availability "available", but the call fails with
-  GenerationError -1 (no model files on the CI Mac). Only a device test tells.
+## Verified in run 48958784235 (commit 2b33f61)
+
+- IPA and screenshots green (screenshots 33 min). 52 captures, all after the ready marker;
+  drag tests pass; all 16 unit tests pass; the audit no longer lists "Progress".
+- Card (mock), "In a sentence" (iPhone page, iPad form sheet), fallback line and the
+  dictionary card ("break the ice") look right on both devices in light and dark; Saved
+  shows the "Phrases" group with the sentence.
+- The IPA of this run is pre-release `test-3`.
+
+## Known points to raise with the user
+
+- Grounding sends `shower`'s first sense ("a place with water spraying down"), not the rain
+  sense, because the spec says "first Simple English sense". The rain sense is sense 2, and
+  it is the one whose example contains "occasional showers"; picking the sense whose
+  example contains the phrase would fix this (ask first).
+- 5–6 word phrases get the card and, per the earlier rule (5+ words = sentence), "Hard
+  words in this sentence" below it.
 
 ## Next steps
 
-1. Wait for the user's device feedback (phrase search, the spike result on their iPad).
-2. Next code push: check the audit no longer lists "Progress".
-3. Then: the real "Explain in context" UI (after the user decides), remove the spike
-   flag, and tag `v0.1.0` only when the user says so.
-4. While CI runs, do other work (or let a background watcher notify you) instead of
-   polling in the foreground.
+1. Wait for the user's iPad answers (their test list, via "Copy last answers") and decide
+   on wording, sampling (greedy now; temperature 0.2 is the fallback) and the grounding sense.
+2. Tag `v0.1.0` only when the user says so; remove `GLOSS_TEST_TOOLS` first.
