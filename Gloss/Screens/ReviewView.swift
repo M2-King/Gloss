@@ -14,6 +14,7 @@ struct ReviewView: View {
     @Environment(\.modelContext) private var context
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Query(sort: \SavedWord.due) private var saved: [SavedWord]
 
     @State private var queue: [String] = []
@@ -112,7 +113,8 @@ struct ReviewView: View {
 
     @ViewBuilder
     private func cards(_ entry: Entry) -> some View {
-        if isPad {
+        // One card, as on iPhone, at accessibility text sizes.
+        if isPad && !typeSize.isAccessibilitySize {
             // iPad: the word on the left, its meaning on the right.
             HStack(alignment: .top, spacing: 24) {
                 wordCard(entry, withMeaning: false)

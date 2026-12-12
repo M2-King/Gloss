@@ -197,6 +197,38 @@ drag_test() {  # $1 = device prefix, $2 = udid, $3 = capture name, $4… = light
   done
 }
 
+# Xcode's accessibility audit (GlossUITests/AccessibilityAuditTests) on every
+# screen; the findings are saved as accessibility-audit.txt next to the captures.
+audit_test() {  # $1 = udid
+  local udid="$1" shared="/tmp/gloss-ui/audit"
+  if [ -z "$XCTESTRUN" ]; then
+    return
+  fi
+  rm -rf "$shared"
+  mkdir -p "$shared"
+  log "accessibility audit"
+  TEST_RUNNER_GLOSS_AUDIT_DIR="$shared" \
+    with_timeout 420 xcodebuild test-without-building -xctestrun "$XCTESTRUN" -destination "id=$udid" \
+      -only-testing:GlossUITests/AccessibilityAuditTests/testAuditEveryScreen \
+      -parallel-testing-enabled NO \
+      -resultBundlePath "$RESULTS/audit.xcresult" > "$OUT/logs/audit.log" 2>&1
+  local rc=$?
+  local report="$shared/accessibility-audit.txt"
+  if [ ! -f "$report" ]; then
+    local runner
+    runner=$(xcrun simctl get_app_container "$udid" "$RUNNER_ID" data 2>/dev/null || true)
+    [ -n "$runner" ] && report="$runner/tmp/accessibility-audit.txt"
+  fi
+  if [ -f "$report" ]; then
+    cp "$report" "$OUT/accessibility-audit.txt"
+    grep -E "finding" "$OUT/accessibility-audit.txt"
+  else
+    echo "::warning::no accessibility audit report (exit $rc)"
+    grep -E "error:|failed" "$OUT/logs/audit.log" | tail -10
+  fi
+  [ "$rc" -eq 0 ] && rm -rf "$RESULTS/audit.xcresult"
+}
+
 capture() {  # $1 = file prefix, $2 = udid
   local prefix="$1" udid="$2"
   log "$prefix: booting $udid"
@@ -216,10 +248,8 @@ capture() {  # $1 = file prefix, $2 = udid
     for appearance in light dark; do
       shoot "$udid" "$prefix-$screen-$appearance" -screen "$screen" -appearance "$appearance"
     done
-    # Largest text: every iPhone screen; on iPad the two densest ones (keeps the job under 45 min).
-    if [ "$prefix" = "iphone" ] || [ "$screen" = "word" ] || [ "$screen" = "saved" ]; then
-      shoot "$udid" "$prefix-$screen-largetext" -screen "$screen" -appearance light -largeText
-    fi
+    # Largest text: every screen on both devices.
+    shoot "$udid" "$prefix-$screen-largetext" -screen "$screen" -appearance light -largeText
   done
   # Phrase search: two or more words show phrases, examples and word by word.
   for appearance in light dark; do
@@ -248,6 +278,7 @@ capture() {  # $1 = file prefix, $2 = udid
     # iPhone uses the system tab bar, whose lens can't be frozen from code, so
     # its "drag demo" capture comes from the live drag test.
     drag_test iphone "$udid" iphone-dragdemo light dark
+    audit_test "$udid"
   fi
   xcrun simctl shutdown "$udid" || true
 }

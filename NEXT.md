@@ -1,52 +1,44 @@
 # Where things stand (2026-12-12)
 
 All work is on `main` and pushed. The build workflow runs on every push to `main`
-(about 3 min for the IPA, 30 min for the screenshots), so push in batches.
+(about 3 min for the IPA, 35 min for the screenshots), so push in batches; put
+`[skip ci]` in docs-only commits. Don't tag `v0.1.0` until the user says so: they are
+testing on their iPad (test pre-release `test-1` holds the IPA of run 48930239309).
 
-## Done
+## Done in this round
 
-- **Data:** the relaxed synonym rule is live in release `data-v1` (41.7 MB).
-  - Synonyms on 20,740 headwords (was 9,967); opposites on 7,922 (was 1,939).
-  - Sample entries: `tools/show_entry.py build/gloss.sqlite ephemeral meticulous abandon run serendipity`.
-  - meticulous has no "careless" (OEWN 2025 links it to *precise* and *fastidious*).
-  - run → "ladder" is noise the "any synset with the same POS" rule allows.
-- **Step 4 (Saved, Review):** done and checked in screenshots.
-- **Step 5 (iPad layouts, tab bar, shortcuts):** done.
-  - The landscape iPad word card is split as in `design/iPad.html`, with 3 equal cards
-    below; portrait stacks (run 48926887605).
-  - The tab bar drag test passes on iPhone (system bar) and iPad (Gloss's bar).
-  - The shortcuts (⌘F, Return, ⌘S) are in the code but not tested on a keyboard.
-- **CI:** job timeouts are 30 and 45 minutes, with time limits on UI test runs.
-  - The ready marker gates every capture.
-  - The iPad is captured in landscape, with the portrait word page as well.
-  - Result bundles of failed UI test runs are uploaded as `ui-test-results`.
-
-## Verified in run 48930239309 (commit e5e62b0)
-
-- The iPad lens shows the magnified tab halves (accent) with a rim; frozen
-  (`-dragDemo`) and live drag both work. All 34 captures waited for the ready marker.
-- `Gloss-unsigned.ipa` (21.8 MB) is an artifact of that run.
+- **Synonyms:** WordNet-confirmed and WordNet-only synonyms/opposites use only the
+  headword's first 2 WordNet synsets for the part of speech (`TOP_SYNSETS` in
+  `tools/wordnet.py`). Synonyms on 20,034 headwords (was 20,740), opposites on 7,667
+  (was 7,922). `run` keeps only "escape"; `abandon` now has none (OEWN puts
+  desert/forsake in its 5th synset). `data-v1` re-uploaded (45.3 MB).
+- **Phrase search:** `example_fts` (contentless FTS5 over example sentences) in the
+  database; `Gloss/Data/PhraseSearch.swift`; Search shows Phrases, Found in examples, and
+  Word by word (or "Hard words in this sentence"). `tools/show_entry.py --phrase` runs the
+  same queries in Python. CI captures `*-phrase-light/dark` ("occasional showers").
+- **Step 6 (accessibility):**
+  - stress dots and meaning numbers scale with Dynamic Type; the stress hint gets its
+    own line at accessibility sizes;
+  - the iPhone search magnifier is a template in light mode (it vanished when the glass
+    turned dark over the black Word of the Day card); the iPad tab bar's selection has a
+    light capsule for the same reason;
+  - at accessibility sizes: Saved's filter becomes a menu (the segmented control doesn't
+    scale), and iPad Today, Search, Review and the word page's bottom cards use fewer
+    columns;
+  - CI captures every screen at the largest text size on both devices and runs Xcode's
+    accessibility audit on the iPhone (`screenshots/accessibility-audit.txt`).
+- **Step 7 spike:** `Gloss/Spike/ExplainSpikeView.swift` (flag `EXPLAIN_SPIKE` in
+  `project.yml`, on in all builds for now). Long-press Version in Settings › About &
+  licences. It checks `SystemLanguageModel.default.availability` and runs one
+  `@Generable` call for "occasional showers" with local definitions as grounding.
 
 ## Next steps
 
-1. (Done for run 48930239309.) After later runs:
-   - download the screenshots with
-     `gh run download <id> -n screenshots -D build/shots`;
-   - make contact sheets with
-     `.venv/Scripts/python.exe -I scripts/contact_sheets.py build/shots build/shots/sheets`;
-   - check that the lens shows the magnified Today and Saved halves.
-2. Report step 5 to the user, then wait for their OK:
-   - coverage, the 5 entries, the screenshots, and the run link with `Gloss-unsigned.ipa`;
-   - the deviations:
-     - the iPhone "drag demo" is a live drag capture, because the system lens can't be
-       frozen;
-     - the search circle is system glass on iPhone;
-     - meticulous has no "careless".
-3. After the OK:
-   - step 6: dark mode, largest Dynamic Type and VoiceOver on every control.
-     Small things already seen:
-     - the iPad word card's stress dots crowd at the largest size;
-     - the iPhone search magnifier looks faint at the largest size.
-   - step 7: tag `v0.1.0`.
+1. Check the CI run of the latest push: the phrase captures, the largest-text captures,
+   `accessibility-audit.txt` and the spike capture (what availability returns on the
+   simulator). Fix what the audit finds that is real.
+2. Wait for the user's device feedback (phrase search, spike result on their iPad).
+3. Then: the real "Explain in context" UI (after the user decides), remove the spike
+   flag, and tag `v0.1.0` only when the user says so.
 4. While CI runs, do other work (or let a background watcher notify you) instead of
    polling in the foreground.

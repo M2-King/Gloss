@@ -53,6 +53,11 @@ struct ExplainSpikeView: View {
                 }
                 .disabled(!isAvailable || running)
             }
+            if let errorText {
+                Section("Error") {
+                    Text(errorText).font(.caption.monospaced())
+                }
+            }
             if let result {
                 Section("Result") {
                     resultRow("meaning", result.meaning)
@@ -60,11 +65,6 @@ struct ExplainSpikeView: View {
                     if let seconds {
                         LabeledContent("Time", value: String(format: "%.1f s", seconds))
                     }
-                }
-            }
-            if let errorText {
-                Section("Error") {
-                    Text(errorText).font(.callout.monospaced())
                 }
             }
             Section("Grounding: Gloss definitions sent with the prompt") {
@@ -142,8 +142,30 @@ struct ExplainSpikeView: View {
             let elapsed = ContinuousClock.now - start
             seconds = Double(elapsed.components.seconds) + Double(elapsed.components.attoseconds) / 1e18
         } catch {
-            errorText = String(describing: error)
+            errorText = Self.describe(error)
         }
+    }
+
+    /// A readable error: its type and description, then every underlying error
+    /// (the raw description is long and hides the cause at the end).
+    static func describe(_ error: Error) -> String {
+        var lines = ["\(type(of: error)): \(error.localizedDescription)"]
+        if let local = error as? LocalizedError {
+            if let reason = local.failureReason { lines.append("Reason: \(reason)") }
+            if let fix = local.recoverySuggestion { lines.append("Suggestion: \(fix)") }
+        }
+        let ns = error as NSError
+        var underlying: [Error] = (ns.userInfo[NSMultipleUnderlyingErrorsKey] as? [Error]) ?? []
+        if let one = ns.userInfo[NSUnderlyingErrorKey] as? Error { underlying.append(one) }
+        for inner in underlying {
+            let n = inner as NSError
+            lines.append("Underlying: \(n.domain) \(n.code): \(n.localizedDescription)")
+            if let deeper = n.userInfo[NSUnderlyingErrorKey] as? NSError {
+                lines.append("  caused by: \(deeper.domain) \(deeper.code): \(deeper.localizedDescription)")
+            }
+        }
+        lines.append("Case: \(String(describing: error).prefix(300))")
+        return lines.joined(separator: "\n")
     }
 
     // MARK: Prompt

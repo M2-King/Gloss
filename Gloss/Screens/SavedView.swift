@@ -106,16 +106,30 @@ struct SavedView: View {
         return "\(words) · \(dueCount) ready to review"
     }
 
+    @ViewBuilder
     private var filterPicker: some View {
-        // The system segmented control: on iOS 26 its selection already turns
-        // into a glass lens that follows the finger when dragged.
-        Picker("Filter words", selection: $filter) {
+        let picker = Picker("Filter words", selection: $filter) {
             ForEach(Filter.allCases) { item in
                 Text(item.rawValue).tag(item)
             }
         }
-        .pickerStyle(.segmented)
-        .controlSize(.large)
+        if dynamicTypeSize.isAccessibilitySize {
+            // The segmented control's text doesn't grow with Dynamic Type; a menu does.
+            HStack(spacing: 8) {
+                Text("Show")
+                    .glossFont(.body)
+                    .foregroundStyle(Theme.secondaryLabel)
+                picker
+                    .pickerStyle(.menu)
+                    .tint(Theme.label)
+            }
+        } else {
+            // The system segmented control: on iOS 26 its selection already turns
+            // into a glass lens that follows the finger when dragged.
+            picker
+                .pickerStyle(.segmented)
+                .controlSize(.large)
+        }
     }
 
     private var reviewCard: some View {

@@ -45,7 +45,8 @@ gh release create data-v1 build/gloss.sqlite --title "Dictionary data v1" --note
 ```
 
 `tools/show_entry.py build/gloss.sqlite ephemeral run` prints entries the way the word
-page lays them out; `--search ephem` runs the app's prefix query and times it.
+page lays them out; `--search ephem` runs the app's prefix query and times it, and
+`--phrase "occasional showers"` runs the app's phrase search (phrases, examples, word by word).
 
 ## Headword selection
 
@@ -68,6 +69,13 @@ links the synsets with "similar to"; an opposite only when WordNet has an antony
 between them (one "similar to" step allowed on each side). Words WordNet doesn't know keep
 the plain Wiktionary list. At most 6 of each.
 
+Only the headword's first 2 WordNet synsets for the part of speech count, for checks and
+for WordNet's own suggestions. WordNet lists senses most frequent first, so rare senses stay
+out (run no longer gets "ladder", from the stocking sense). When a word ends up with no
+synonyms, the other lemmas of the best-matching of those 2 synsets are used (up to 4), and
+opposites also come from WordNet's antonym links, including a satellite adjective's head
+(the indirect antonym).
+
 ## Examples
 
 Wiktionary usage examples first (short, modern quotations if there is no usage example).
@@ -84,6 +92,7 @@ whole word, has at most 12 words, and uses the most common other words.
 | `etymology` | Up to two steps of word origin as JSON `[[language, text], …]`, oldest first |
 | `form` | Inflected form → lemma (ran → run), for search and tap-to-look-up |
 | `term` + `term_fts` | FTS5 prefix index over headwords and forms; rowids follow frequency, so `LIMIT 21` returns the most common matches without sorting |
+| `example_fts` | Contentless FTS5 index over the example sentences, for phrase search ("occasional showers"). rowid = `entry_id * 16 + sense ord * 2 + (0 for ex1, 1 for ex2)`; the text itself stays in `sense` |
 | `wotd` | Word of the Day order: Less common words with an example, shuffled once; the app picks `day = days since meta.wotd_epoch mod count` |
 | `difference` | Empty in v1. Filled by the optional `gen_differences.py` |
 | `meta` | Version, build date, sources, licence, attribution text |

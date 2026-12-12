@@ -80,12 +80,15 @@ struct NumberBadge: View {
     var size: CGFloat = 24
 
     @Environment(\.colorScheme) private var colorScheme
+    /// Grows with Dynamic Type (capped) so it keeps up with the definition beside it.
+    @ScaledMetric(relativeTo: .footnote) private var textScale: CGFloat = 1
+    private var scale: CGFloat { min(max(textScale, 1), 2) }
 
     var body: some View {
         Text("\(number)")
-            .font(.system(size: 13, weight: .bold))
+            .font(.system(size: 13 * scale, weight: .bold))
             .foregroundStyle(Theme.accent)
-            .frame(width: size, height: size)
+            .frame(width: size * scale, height: size * scale)
             .background(Circle().fill(Theme.softAccent))
             .overlay(Circle().strokeBorder(colorScheme == .dark ? Theme.violetLine : .clear, lineWidth: 1))
             .padding(.top, 1)

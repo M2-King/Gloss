@@ -90,8 +90,15 @@ struct PhoneRootView: View {
                 Label {
                     Text("Search")
                 } icon: {
-                    Image(uiImage: SearchTabIcon.image(dark: colorScheme == .dark))
-                        .renderingMode(.original)
+                    if colorScheme == .dark {
+                        Image(uiImage: SearchTabIcon.violet)
+                            .renderingMode(.original)
+                    } else {
+                        // Light mode: a template, drawn black by the system on light
+                        // glass and white when the glass turns dark over dark content
+                        // (a fixed black icon disappeared over the Word of the Day card).
+                        Image(systemName: AppTab.search.symbol)
+                    }
                 }
             }
         }
@@ -115,15 +122,14 @@ struct PhoneRootView: View {
     }
 }
 
-/// The search tab's magnifier in the accent colour: black in light mode,
-/// violet in dark mode.
+/// The search tab's magnifier in dark mode: the violet accent. (In light mode
+/// the accent is black, which the system's own template rendering already gives.)
 enum SearchTabIcon {
-    static func image(dark: Bool) -> UIImage {
+    static let violet: UIImage = {
         let config = UIImage.SymbolConfiguration(pointSize: 17, weight: .semibold)
         let symbol = UIImage(systemName: "magnifyingglass", withConfiguration: config) ?? UIImage()
-        let color = dark ? UIColor(hex: 0x8B7CFF) : UIColor.black
-        return symbol.withTintColor(color, renderingMode: .alwaysOriginal)
-    }
+        return symbol.withTintColor(UIColor(hex: 0x8B7CFF), renderingMode: .alwaysOriginal)
+    }()
 }
 
 // MARK: - iPad

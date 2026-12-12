@@ -47,7 +47,8 @@ sheet([["iphone-dragdemo-light", "iphone-dragdemo-dark"]], 1100, "iphone-dragdem
 # iPad (landscape): one sheet per screen pair, light left and dark right.
 for pair in (["today", "search"], ["word", "saved"], ["review"]):
     sheet([[f"ipad-{s}-light", f"ipad-{s}-dark"] for s in pair], 560, f"ipad-{'-'.join(pair)}.png")
-sheet([["ipad-word-largetext", "ipad-saved-largetext"]], 560, "ipad-largetext.png")
+sheet([["ipad-today-largetext", "ipad-search-largetext", "ipad-word-largetext"],
+       ["ipad-saved-largetext", "ipad-review-largetext"]], 560, "ipad-largetext.png")
 sheet([["ipad-word-portrait-light", "ipad-word-portrait-dark"]], 900, "ipad-word-portrait.png")
 sheet([["ipad-dragdemo-light", "ipad-dragdemo-dark"], ["ipad-draglive-light"]], 560, "ipad-dragdemo.png")
 # Phrase search ("occasional showers") and the Explain spike.

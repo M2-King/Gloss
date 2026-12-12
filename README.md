@@ -20,6 +20,7 @@ tool before installing.
 simulator with DEBUG-only launch arguments (Release builds ignore them):
 
 - `-screen today|search|word|saved|review` opens that screen with built-in sample data;
+- `-query "occasional showers"` sets the search text (default "ephem");
 - `-appearance light|dark` and `-largeText` (the largest accessibility text size);
 - `-dragDemo` freezes the iPad tab bar's glass lens halfway between Today and Saved.
 
@@ -29,6 +30,16 @@ design's orientation) by the `GlossUITests/DeviceOrientation` helper; the word p
 captured in portrait. The UI test
 `GlossUITests/TabBarDragTests` also runs on both devices: it drags across the tab bar, the
 script captures the lens mid-drag, and the test checks that letting go on Saved switches tabs.
+On the iPhone, `GlossUITests/AccessibilityAuditTests` runs Xcode's accessibility audit on every
+screen at the default and the largest text size and saves the findings as
+`accessibility-audit.txt` with the screenshots.
+
+### Explain-in-context spike
+
+`Gloss/Spike` is a hidden test of Apple's on-device model (FoundationModels): long-press
+**Version** in Settings › About & licences. It is compiled only with the `EXPLAIN_SPIKE` flag
+in `project.yml` (on for now, so it is in the test IPA) and will be removed or replaced once
+the real UI is decided. DEBUG builds can open it with `-screen explain`.
 
 ## Data licence
 

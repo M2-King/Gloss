@@ -17,6 +17,7 @@ struct PadWordPage: View {
     let onOpen: (String) -> Void
 
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var width: CGFloat = 1296
 
     private var isNocturne: Bool { colorScheme == .dark }
@@ -260,9 +261,11 @@ struct PadWordPage: View {
         return kinds
     }
 
-    /// Three columns in landscape; two, or one, when there is less room.
+    /// Three columns in landscape; two, or one, when there is less room
+    /// (one fewer at accessibility text sizes).
     private var columns: Int {
-        let fits = width >= 1000 ? 3 : (width >= 640 ? 2 : 1)
+        let big = typeSize.isAccessibilitySize
+        let fits = width >= 1000 ? (big ? 2 : 3) : (width >= 640 && !big ? 2 : 1)
         return max(1, min(fits, bottomKinds.count))
     }
 
@@ -399,13 +402,16 @@ private struct HeroNumberBadge: View {
     let number: Int
 
     @Environment(\.colorScheme) private var colorScheme
+    /// Grows with Dynamic Type (capped) so it keeps up with the definition beside it.
+    @ScaledMetric(relativeTo: .footnote) private var textScale: CGFloat = 1
+    private var scale: CGFloat { min(max(textScale, 1), 2) }
 
     var body: some View {
         let isNocturne = colorScheme == .dark
         Text("\(number)")
-            .font(.system(size: 13, weight: .bold))
+            .font(.system(size: 13 * scale, weight: .bold))
             .foregroundStyle(isNocturne ? Theme.accent : Color.white)
-            .frame(width: 26, height: 26)
+            .frame(width: 26 * scale, height: 26 * scale)
             .background(Circle().fill(isNocturne ? Theme.softAccent : Color.white.opacity(0.16)))
             .overlay(Circle().strokeBorder(isNocturne ? Theme.violetLine : .clear, lineWidth: 1))
             .padding(.top, 5)

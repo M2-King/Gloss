@@ -20,37 +20,62 @@ struct StressDots: View {
     var showsHint = true
 
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.dynamicTypeSize) private var typeSize
+    /// Dots and gaps grow with the text (capped), so they don't look crowded at large sizes.
+    @ScaledMetric(relativeTo: .body) private var textScale: CGFloat = 1
 
     private var isNocturne: Bool { colorScheme == .dark }
+    private var scale: CGFloat { min(max(textScale, 1), 2) }
+    private var hasHint: Bool { showsHint && syllables.count > 1 && syllables.indices.contains(stress) }
 
     var body: some View {
-        FlowLayout(spacing: spacing, lineSpacing: 8) {
-            ForEach(Array(syllables.enumerated()), id: \.offset) { index, syllable in
-                syllableView(syllable, stressed: index == stress)
-            }
-            if showsHint, syllables.count > 1, syllables.indices.contains(stress) {
-                Text("Say “\(syllables[stress])” louder")
-                    .glossFont(hintStyle)
-                    .foregroundStyle(style == .inverted ? Color.white.opacity(0.88) : Theme.secondaryLabel)
-                    .padding(.leading, 4)
-                    .padding(.top, 2)
+        Group {
+            if typeSize.isAccessibilitySize {
+                // Largest sizes: the hint gets its own line, clear of the dots.
+                VStack(alignment: .leading, spacing: 12 * scale) {
+                    syllableRow(withHint: false)
+                    if hasHint { hint }
+                }
+            } else {
+                syllableRow(withHint: true)
             }
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityText)
     }
 
+    private func syllableRow(withHint: Bool) -> some View {
+        FlowLayout(spacing: spacing * min(scale, 1.5), lineSpacing: 8 * scale) {
+            ForEach(Array(syllables.enumerated()), id: \.offset) { index, syllable in
+                syllableView(syllable, stressed: index == stress)
+            }
+            if withHint && hasHint {
+                hint
+                    .padding(.leading, 4)
+                    .padding(.top, 2)
+            }
+        }
+    }
+
+    private var hint: some View {
+        Text("Say “\(syllables[stress])” louder")
+            .glossFont(hintStyle)
+            .foregroundStyle(style == .inverted ? Color.white.opacity(0.88) : Theme.secondaryLabel)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
     @ViewBuilder
     private func syllableView(_ syllable: String, stressed: Bool) -> some View {
-        VStack(spacing: 6) {
+        let dot: CGFloat = (stressed ? 8 : 4) * scale
+        VStack(spacing: 6 * scale) {
             Text(syllable)
                 .glossFont(textStyle, weight: stressed ? .bold : .regular)
                 .foregroundStyle(textColor(stressed: stressed))
                 .shadow(color: stressed && isNocturne ? Theme.violet : .clear, radius: 7)
             Circle()
                 .fill(dotColor(stressed: stressed))
-                .frame(width: stressed ? 8 : 4, height: stressed ? 8 : 4)
-                .padding(.top, stressed ? 0 : 2)
+                .frame(width: dot, height: dot)
+                .padding(.top, stressed ? 0 : 2 * scale)
                 .shadow(color: stressed && isNocturne ? Theme.violet : .clear, radius: 5)
         }
         .fixedSize()

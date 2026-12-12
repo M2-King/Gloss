@@ -12,6 +12,7 @@ struct TodayView: View {
     @State private var recent: [EntrySummary] = []
 
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -22,7 +23,11 @@ struct TodayView: View {
                         VStack(alignment: .leading, spacing: 0) {
                             titleRow
                                 .padding(.top, 8)
-                            HStack(alignment: .top, spacing: 24) {
+                            // Stacked at accessibility text sizes (half the width is too narrow).
+                            let layout = typeSize.isAccessibilitySize
+                                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 28))
+                                : AnyLayout(HStackLayout(alignment: .top, spacing: 24))
+                            layout {
                                 wordOfDayCard
                                     .frame(maxWidth: .infinity)
                                 recentSection

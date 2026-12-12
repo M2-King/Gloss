@@ -197,8 +197,12 @@ struct PadTabBar: View {
         isNocturne ? Theme.violetLine : Color.black.opacity(0.12)
     }
 
+    /// Light mode: a nearly opaque light grey, so the black selected tab stays
+    /// readable when the glass turns dark over dark content (the black word card),
+    /// as the system tab bar's selection does. On light glass it looks like the
+    /// design's 6% black capsule.
     private var restingFill: Color {
-        isNocturne ? Theme.softAccent : Color.black.opacity(0.06)
+        isNocturne ? Theme.softAccent : Color(UIColor(hex: 0xEEEEF1)).opacity(0.94)
     }
 
     // MARK: Gesture

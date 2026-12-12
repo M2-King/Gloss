@@ -8,6 +8,7 @@ struct SearchView: View {
     @Environment(\.dictionary) private var dictionary
     @Environment(\.modelContext) private var context
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Query(sort: \RecentSearch.date, order: .reverse) private var recentSearches: [RecentSearch]
     /// The search text (shared with the tab bar's field on iPhone).
     @Binding var query: String
@@ -63,6 +64,8 @@ struct SearchView: View {
     }
 
     private var isPad: Bool { sizeClass == .regular }
+    /// iPad results in two columns, except at accessibility text sizes (too narrow).
+    private var usesColumns: Bool { isPad && !typeSize.isAccessibilitySize }
 
     // MARK: States
 
@@ -88,7 +91,7 @@ struct SearchView: View {
     @ViewBuilder
     private func results(top: SearchHit) -> some View {
         let more = Array(hits.dropFirst())
-        if isPad {
+        if usesColumns {
             // iPad: the top hit on the left, more words on the right.
             HStack(alignment: .top, spacing: 24) {
                 VStack(alignment: .leading, spacing: 8) {
@@ -167,7 +170,7 @@ struct SearchView: View {
                 .foregroundStyle(Theme.secondaryLabel)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 12)
-        } else if isPad && hasLeft {
+        } else if usesColumns && hasLeft {
             HStack(alignment: .top, spacing: 24) {
                 VStack(alignment: .leading, spacing: 0) {
                     phraseAndExampleSections(results)
