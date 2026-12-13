@@ -1033,7 +1033,7 @@ def main() -> None:
     ap.add_argument("--cmudict", help="optional cmudict.dict for US IPA where Wiktionary has none")
     ap.add_argument("--wordnet", help="Open English WordNet english-wordnet-2025.xml.gz to check synonyms")
     ap.add_argument("--tatoeba", help="optional eng_sentences.tsv.bz2 for examples where none exist")
-    ap.add_argument("--version", default="data-v1")
+    ap.add_argument("--version", default="data-v2")
     ap.add_argument("--min-trans-phrase", type=int, default=4,
                     help="translations a multi-word headword needs (en.wiktionary only)")
     ap.add_argument("--min-trans-compound", type=int, default=2, help="same, for hyphenated words")

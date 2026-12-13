@@ -37,11 +37,13 @@ curl -L -o raw/eng_sentences.tsv.bz2 https://downloads.tatoeba.org/exports/per_l
 .venv/Scripts/python tools/make_sample.py build/gloss.sqlite data/gloss-sample.sqlite
 ```
 
-A full build takes about a minute and a half and prints its stats. Then publish it
-(never commit the full database):
+A full build takes about a minute and a half and prints its stats. Each published
+database gets its own release, so older app builds keep working (`data-v1`, `data-v2`, …);
+pass the same name as `--version` and point `.github/workflows/build.yml` at it. Publish the
+file under the name `gloss.sqlite` (never commit the full database):
 
 ```bash
-gh release create data-v1 build/gloss.sqlite --title "Dictionary data v1" --notes "CC BY-SA 4.0"
+gh release create data-v2 gloss.sqlite --title "Dictionary data v2" --notes "CC BY-SA 4.0"
 ```
 
 `tools/show_entry.py build/gloss.sqlite ephemeral run` prints entries the way the word

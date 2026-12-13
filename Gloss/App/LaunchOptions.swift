@@ -23,7 +23,8 @@ nonisolated enum Appearance: String, CaseIterable, Identifiable, Sendable {
 
 /// DEBUG-only launch arguments for the CI screenshot job:
 /// `-screen today|search|word|saved|review|context`, `-query "occasional showers"`
-/// (the search text; default "ephem"), `-appearance light|dark`, `-largeText`,
+/// (the search text; default "ephem"), `-word "kick the bucket"` (the word page's
+/// headword; default "ephemeral"), `-appearance light|dark`, `-largeText`,
 /// `-dragDemo` (the iPad tab bar's lens frozen halfway between Today and Saved),
 /// `-fmMock` (fixed Apple Intelligence answers; the simulator has no model) and
 /// `-fmUnavailable` (as if Apple Intelligence were off). `-screen context` opens
@@ -36,6 +37,7 @@ nonisolated struct LaunchOptions: Sendable {
 
     var screen: Screen?
     var query: String?
+    var word: String?
     var appearance: Appearance?
     var largeText = false
     var dragDemo = false
@@ -61,6 +63,7 @@ nonisolated struct LaunchOptions: Sendable {
         }
         screen = value(after: "-screen").flatMap(Screen.init(rawValue:))
         query = value(after: "-query")
+        word = value(after: "-word")
         appearance = value(after: "-appearance").flatMap(Appearance.init(rawValue:))
         largeText = arguments.contains("-largeText")
         dragDemo = arguments.contains("-dragDemo")
@@ -70,6 +73,8 @@ nonisolated struct LaunchOptions: Sendable {
 
     /// Words used by the screenshots, matching the design mockups.
     static let sampleWord = "ephemeral"
+    /// The headword `-screen word` opens.
+    static var screenWord: String { current.word ?? sampleWord }
     static let sampleQuery = "ephem"
     /// "In a sentence" (`-screen context`) and the saved phrase on the Saved screen.
     static let samplePhrase = "occasional showers"

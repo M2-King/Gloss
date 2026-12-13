@@ -67,8 +67,26 @@ replaced it (`Gloss/Explain`, design files in `design/phrase/`):
   build/gloss.sqlite, `gh release upload data-v1 build/gloss.sqlite --clobber`, and
   regenerate the sample.
 
+## Round 3: data-v2 and test-4
+
+- `data-v2` release = `build/gloss-v2.sqlite` (built with `--version data-v2`; same tables as
+  the checked idiom build). sha256 25b27cc3…9d26, 46.2 MB, 61,662 headwords. `data-v1`
+  unchanged for older builds. CI (`build.yml`, both jobs) now downloads data-v2.
+- No synonym sense-alignment build exists yet (no branch, file or session), so data-v2 is
+  idioms only; synonyms are for a later data-v3.
+- Spot-checked kick the bucket, spill the beans, when pigs fly, turn a blind eye, at the
+  end of the day: readable definitions, intact examples (show_entry.py), and phrase search
+  gives each the DICTIONARY card (show_entry.py --phrase prints "meaning card").
+- Fixed: the exact-entry check used one guessed base form per word, so "kicked the
+  bucket" did not get the DICTIONARY card. Now any base form of each word counts (Swift
+  and the Python mirror).
+- `-word "<headword>"` launch option for `-screen word`; CI captures each idiom's word page
+  and phrase search on iPhone (`iphone-idioms.png` contact sheet). The sample DB now comes
+  from the data-v2 build and includes the five idioms.
+
 ## Next steps
 
-1. The user is testing test-3 and will send real answers ("Copy last answers").
-2. Don't make test-4 until the user asks. Don't re-upload data-v1 until the user says OK.
+1. The user runs their iPad test list on test-4 (skipping test-3) and sends the answers
+   ("Copy last answers").
+2. Synonym sense alignment → data-v3 (later; report coverage before/after and abandon).
 3. Tag `v0.1.0` only when the user says so; remove `GLOSS_TEST_TOOLS` first.

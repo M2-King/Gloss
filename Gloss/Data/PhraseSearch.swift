@@ -189,9 +189,11 @@ nonisolated extension DictionaryStore {
             let candidates = termRows.map { (term: $0["term"] as String, id: $0["entry_id"] as Int64) }
             var matched = candidates.filter { inOrder($0.term, prefix: false) }
             if matched.isEmpty { matched = candidates.filter { inOrder($0.term, prefix: true) } }
-            let exact: Set<String> = [tokens.joined(separator: " "), alts.map { $0.last ?? "" }.joined(separator: " ")]
+            // The phrase itself, word for word, in any of the typed words' base forms
+            // ("kicked the bucket" is "kick the bucket").
             func isExact(_ term: String) -> Bool {
-                exact.contains(PhraseQuery.matchTokens(PhraseQuery.words(term)).joined(separator: " "))
+                let parts = PhraseQuery.matchTokens(PhraseQuery.words(term))
+                return parts.count == alts.count && parts.indices.allSatisfy { alts[$0].contains(parts[$0]) }
             }
             matched.sort { a, b in
                 let ea = isExact(a.term), eb = isExact(b.term)

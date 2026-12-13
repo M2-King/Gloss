@@ -179,12 +179,17 @@ def phrase(db: sqlite3.Connection, raw: str) -> None:
             if j < len(alts) and (p in alts[j] or (prefix and j == len(alts) - 1 and p.startswith(toks[-1]))):
                 j += 1
         return j == len(alts)
-    joined = {" ".join(toks), " ".join(a[-1] for a in alts)}
+    def is_exact(term: str) -> bool:
+        # The phrase itself, word for word, in any base form (the app's meaning card).
+        parts = match_tokens(words_of(term))
+        return len(parts) == len(alts) and all(p in a for p, a in zip(parts, alts))
     full = [r for r in rows if in_order(r[0], False)]
     # The last word may be unfinished ("give u"), but only when no phrase has it in full.
     found = full or [r for r in rows if in_order(r[0], True)]
-    found.sort(key=lambda r: (0 if " ".join(match_tokens(words_of(r[0]))) in joined else 1, r[1]))
+    found.sort(key=lambda r: (0 if is_exact(r[0]) else 1, r[1]))
     phrases = found[:8]
+    exact = next((r for r in found if is_exact(r[0])), None)
+    print(f"  meaning card:  {'DICTIONARY: ' + exact[0] if exact else 'Apple Intelligence (no exact entry)'}")
 
     # b. Example sentences containing the phrase, in any inflection.
     combos = 1

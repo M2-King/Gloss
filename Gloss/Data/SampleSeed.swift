@@ -15,7 +15,7 @@ enum SampleSeed {
             ("pragmatic", 4, nil),
         ]
         // The word-page screenshot shows "Save to Word Book", as in the design.
-        let skip: Set<String> = LaunchOptions.current.screen == .word ? [LaunchOptions.sampleWord] : []
+        let skip: Set<String> = LaunchOptions.current.screen == .word ? [LaunchOptions.screenWord] : []
         for (i, (word, box, overdue)) in saved.enumerated() where !skip.contains(word) {
             let item = SavedWord(word: word, now: now.addingTimeInterval(Double(-i) * 3600))
             item.box = box

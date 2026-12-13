@@ -5,7 +5,7 @@ import SwiftUI
 struct TodayView: View {
     @Environment(\.dictionary) private var dictionary
     @Query(sort: \HistoryItem.viewed, order: .reverse) private var history: [HistoryItem]
-    @State private var path: [Route] = LaunchOptions.current.screen == .word ? [.word(LaunchOptions.sampleWord)] : []
+    @State private var path: [Route] = LaunchOptions.current.screen == .word ? [.word(LaunchOptions.screenWord)] : []
     @State private var showSettings = false
     @State private var wordOfDay: EntrySummary?
     @State private var wordOfDayExample: String?

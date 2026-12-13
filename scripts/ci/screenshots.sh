@@ -286,6 +286,15 @@ capture() {  # $1 = file prefix, $2 = udid
     shoot "$udid" "$prefix-phrase-off-$appearance" -screen search -query "occasional showers" -appearance "$appearance" -fmUnavailable
     shoot "$udid" "$prefix-phrase-dict-$appearance" -screen search -query "break the ice" -appearance "$appearance"
   done
+  if [ "$prefix" = "iphone" ]; then
+    # Idioms brought back in data-v2: each one's word page and its phrase search
+    # (the DICTIONARY card).
+    for idiom in "kick the bucket" "spill the beans" "when pigs fly" "turn a blind eye" "at the end of the day"; do
+      slug=$(echo "$idiom" | tr ' ' '-')
+      shoot "$udid" "iphone-idiom-$slug-word" -screen word -word "$idiom" -appearance light
+      shoot "$udid" "iphone-idiom-$slug-search" -screen search -query "$idiom" -appearance light
+    done
+  fi
   if [ "$prefix" = "ipad" ]; then
     # Gloss's own iPad tab bar: -dragDemo freezes the lens halfway between Today and Saved.
     for appearance in light dark; do

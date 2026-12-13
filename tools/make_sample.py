@@ -27,6 +27,8 @@ SEEDS = [
     # Phrase search and "In a sentence" ("occasional showers", "Expect occasional
     # showers this afternoon."), and the dictionary meaning card ("break the ice")
     "occasional", "shower", "expect", "afternoon", "break the ice", "break", "ice",
+    # Idioms brought back in data-v2 (spot-checked in the screenshots)
+    "kick the bucket", "spill the beans", "when pigs fly", "turn a blind eye", "at the end of the day",
 ]
 
 

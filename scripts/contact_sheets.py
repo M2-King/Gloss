@@ -51,6 +51,10 @@ sheet([["ipad-today-largetext", "ipad-search-largetext", "ipad-word-largetext"],
        ["ipad-saved-largetext", "ipad-review-largetext"]], 560, "ipad-largetext.png")
 sheet([["ipad-word-portrait-light", "ipad-word-portrait-dark"]], 900, "ipad-word-portrait.png")
 sheet([["ipad-dragdemo-light", "ipad-dragdemo-dark"], ["ipad-draglive-light"]], 560, "ipad-dragdemo.png")
+# Idioms (data-v2): word page over phrase search, one column each.
+idioms = ["kick-the-bucket", "spill-the-beans", "when-pigs-fly", "turn-a-blind-eye", "at-the-end-of-the-day"]
+sheet([[f"iphone-idiom-{i}-word" for i in idioms], [f"iphone-idiom-{i}-search" for i in idioms]], 900,
+      "iphone-idioms.png")
 # Phrase meanings: the card (mocked model), "In a sentence", the fallback line
 # and the dictionary card ("break the ice"); light then dark.
 for prefix, height in (("iphone", 1100), ("ipad", 560)):

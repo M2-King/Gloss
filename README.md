@@ -5,7 +5,8 @@ Native SwiftUI, iOS/iPadOS 26+, fully offline: no account, no analytics, no netw
 
 - `tools/` — the Python pipeline that builds the dictionary database (see `tools/README.md`).
 - `data/gloss-sample.sqlite` — a tiny sample of the dictionary for previews, tests and CI screenshots.
-- The full `gloss.sqlite` is published as the `data-v1` GitHub Release, not stored in git.
+- The full `gloss.sqlite` is published as a GitHub Release, not stored in git. CI uses `data-v2`
+  (adds about 1,150 idioms); `data-v1` stays for older builds.
 
 ## Building
 
